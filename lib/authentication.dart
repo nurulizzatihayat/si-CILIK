@@ -166,7 +166,54 @@ class LocalAuthService {
     final preferences = await SharedPreferences.getInstance();
     return preferences.getString(_sessionKey);
   }
+  
+  Future<void> changePassword({
+  required String userId,
+  required String currentPassword,
+  required String newPassword,
+}) async {
+  final profile = await _database.getProfile(userId);
 
+  if (profile == null) {
+    throw const AuthException(AuthError.invalidCredentials);
+  }
+
+  final user = await _database.getUserByEmail(
+    profile['email'].toString(),
+    includeHash: true,
+  );
+
+  if (user == null) {
+    throw const AuthException(AuthError.invalidCredentials);
+  }
+
+  final isValid = await _verifyPassword(
+    currentPassword,
+    user['passwordHash']?.toString() ?? '',
+  );
+
+  if (!isValid) {
+    throw const AuthException(AuthError.invalidCredentials);
+  }
+
+  if (newPassword.length < 8) {
+    throw ArgumentError('Password must contain at least 8 characters.');
+  }
+
+  final newHash = await _hashPassword(newPassword);
+
+  final db = await _database.database;
+
+  await db.update(
+    'users',
+    {
+      'password_hash': newHash,
+      'updated_at': DateTime.now().toIso8601String(),
+    },
+    where: 'id = ?',
+    whereArgs: [userId],
+  );
+}
   // Log out without deleting the account or its data.
   Future<void> logout() async {
     final preferences = await SharedPreferences.getInstance();

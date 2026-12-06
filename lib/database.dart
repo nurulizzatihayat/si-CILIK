@@ -297,21 +297,39 @@ class DatabaseHelper {
 
   Future<Map<String, dynamic>?> getProfile(String uid) => getUserById(uid);
 
-  Future<void> updateProfile(String uid, Map<String, dynamic> data) async {
+  Future<void> updateProfile(
+    String uid,
+    Map<String, dynamic> data,
+  ) async {
     final db = await database;
     final values = <String, dynamic>{};
 
-    if (data.containsKey('name')) values['name'] = data['name'];
+    if (data.containsKey('name')) {
+      values['name'] = data['name'].toString().trim();
+    }
 
     if (data.containsKey('email')) {
-      values['email'] = data['email'].toString().trim().toLowerCase();
+      values['email'] =
+          data['email'].toString().trim().toLowerCase();
     }
 
     if (values.isEmpty) return;
 
     values['updated_at'] = _now();
 
-    await db.update('users', values, where: 'id = ?', whereArgs: [uid]);
+    try {
+      await db.update(
+        'users',
+        values,
+        where: 'id = ?',
+        whereArgs: [uid],
+      );
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        throw const DuplicateEmailException();
+      }
+      rethrow;
+    }
   }
 
   Future<void> deleteProfile(String uid) async {

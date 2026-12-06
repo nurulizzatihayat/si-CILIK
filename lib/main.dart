@@ -344,7 +344,7 @@ class _MainNavigationState extends State<MainNavigation> {
             backgroundColor: Colors.transparent,
             barrierColor: Colors.black54,
             useSafeArea: true,
-            builder: (context) => const AIChatbotPage(),
+            builder: (context) => AIChatbotPage(ownerId: ownerId, childId: selectedChildId),
           );
         },
         child: ClipOval(

@@ -1,3 +1,5 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "cmake.sourceDirectory": "C:/Users/Izzati/Documents/Visual Studio Code - V2/si-CILIK/linux",
+    "java.compile.nullAnalysis.mode": "automatic"
 }
