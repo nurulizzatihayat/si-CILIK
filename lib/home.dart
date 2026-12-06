@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -163,11 +165,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (!mounted || request != _loadRequest) return;
 
+      // A failed background refresh keeps the data already on screen.
+      if (silent && !loading && error == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal mengemas kini data. Cuba lagi.')),
+        );
+        return;
+      }
+
       setState(() {
         error = e.toString();
         loading = false;
       });
     }
+  }
+
+  /// Pull-to-refresh: reload without replacing the page with a spinner.
+  Future<void> refresh() {
+    return loadChildren(
+      selectId: widget.initialChildId ?? selectedChild?['id']?.toString(),
+      silent: true,
+    );
   }
 
   double? calculateHaz(
@@ -185,8 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (months == null || months > 228) return null;
 
-    final sex = (child['sex'] ?? '').toString().toLowerCase();
-    final tableSex = sex == 'boy' || sex == 'male' ? 'boys' : 'girls';
+    final tableSex = normalizeSex(child['sex']) == 'boy' ? 'boys' : 'girls';
     final year = months <= 60 ? '2006' : '2007';
 
     final rows = <List<double>>[];
@@ -211,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return estimateGrowthZScore(rows, months, height);
   }
 
-    String get ageText {
+  String get ageText {
     if (selectedChild == null) return '';
 
     final birth = DateTime.tryParse((selectedChild!['birth'] ?? '').toString());
@@ -222,12 +239,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (months == null) return 'Umur tidak diketahui';
 
-    final years = months ~/ 12;
-    final remainingMonths = months % 12;
-
-    if (years == 0) return '$months bulan';
-
     return '$months bulan';
+  }
+
+  /// Display label for the stored sex value ('boy'/'girl', which growth.dart
+  /// expects). Older records saved as 'Lelaki'/'Perempuan' still show right.
+  static String genderLabel(Object? sex) {
+    return switch (normalizeSex(sex)) {
+      'boy' => 'Lelaki',
+      'girl' => 'Perempuan',
+      _ => '',
+    };
+  }
+
+  /// Maps any stored sex value to 'boy' or 'girl' (null if unknown).
+  static String? normalizeSex(Object? sex) {
+    return switch (sex?.toString().toLowerCase()) {
+      'boy' || 'male' || 'lelaki' => 'boy',
+      'girl' || 'female' || 'perempuan' => 'girl',
+      _ => null,
+    };
   }
 
   GrowthStatus get growthStatus {
@@ -239,117 +270,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> openChildDialog({Map<String, Object?>? existing}) async {
-    final nameController = TextEditingController(
-      text: existing?['name']?.toString() ?? '',
-    );
-
-    DateTime? birth = existing == null
-        ? null
-        : DateTime.tryParse(existing['birth']?.toString() ?? '');
-
-    String sex = existing?['sex']?.toString() ?? 'boy';
-
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(existing == null ? 'Tambah Anak' : 'Edit Anak'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: "Nama Anak",
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.calendar_month),
-                      title: Text(
-                        birth == null
-                            ? 'Pilih tanggal lahir'
-                            : '${birth!.day}/${birth!.month}/${birth!.year}',
-                      ),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: dialogContext,
-                          initialDate: birth ?? DateTime.now(),
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime.now(),
-                        );
-
-                        if (picked != null) {
-                          setDialogState(() {
-                            birth = picked;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: sex,
-                      decoration: const InputDecoration(
-                        labelText: 'Jenis Kelamin',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'Lelaki', child: Text('Lelaki')),
-                        DropdownMenuItem(value: 'Perempuan', child: Text('Perempuan')),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            sex = value;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (nameController.text.trim().isEmpty || birth == null) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Silakan masukkan nama dan tanggal lahir.',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-
-                    Navigator.pop(dialogContext, {
-                      'name': nameController.text.trim(),
-                      'birth':
-                          '${birth!.year}-${birth!.month.toString().padLeft(2, '0')}-${birth!.day.toString().padLeft(2, '0')}',
-                      'sex': sex,
-                    });
-                  },
-                  child: Text(existing == null ? 'Tambah Anak' : 'Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _ChildFormDialog(existing: existing),
     );
 
-    nameController.dispose();
-
     if (result == null || !mounted) return;
+
+    if (existing != null && result['delete'] == true) {
+      await deleteChild(existing);
+      return;
+    }
 
     setState(() => saving = true);
 
@@ -379,7 +310,69 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Unable to save child: $e')));
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan maklumat anak: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+      }
+    }
+  }
+
+  Future<void> deleteChild(Map<String, Object?> child) async {
+    final id = child['id'].toString();
+    final name = child['name']?.toString() ?? 'anak ini';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Padam $name?'),
+        content: const Text(
+          'Profil anak, semua rekod ukuran dan rekod nutrisi akan dipadam '
+          'secara kekal. Tindakan ini tidak boleh dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Padam'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => saving = true);
+
+    try {
+      // Measurements and nutrition records go too (ON DELETE CASCADE).
+      await db.deleteChild(widget.ownerId, id);
+      if (!mounted) return;
+
+      // Move the shared selection to another child so the other pages
+      // don't keep pointing at the deleted one.
+      final remaining = children.where((c) => c['id'] != id).toList();
+      if (remaining.isNotEmpty) {
+        _selectChild(remaining.first['id'].toString());
+      } else {
+        await loadChildren();
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$name telah dipadam.')));
+      }
+    } catch (e) {
+      debugPrint('Child delete failed: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal memadam anak: $e')));
       }
     } finally {
       if (mounted) {
@@ -413,14 +406,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Add Child',
+                      'Tambah Anak',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
                     ),
                     Text(
-                      'Add another child to monitor their growth.',
+                      'Tambah anak lain untuk memantau tumbesaran mereka.',
                       style: TextStyle(color: Colors.black54, fontSize: 12),
                     ),
                   ],
@@ -477,7 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 12),
                               const Text(
-                                'Tidak dapat memuat data pertumbuhan.',
+                                'Gagal memuatkan data tumbesaran.',
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 8),
@@ -492,7 +485,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       )
-                    : SingleChildScrollView(
+                    : RefreshIndicator(
+                        onRefresh: refresh,
+                        child: SingleChildScrollView(
+                        // Always scrollable so pull-to-refresh also works
+                        // when the content is shorter than the screen.
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                   return ChoiceChip(
                                     label: Text(
-                                      c['name']?.toString() ?? 'Child',
+                                      c['name']?.toString() ?? 'Anak',
                                     ),
                                     selected: selected,
                                     onSelected: (_) =>
@@ -527,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ProfileCard(
                                 name: selectedChild?['name']?.toString() ?? '',
                                 age: ageText,
-                                gender: selectedChild?['sex']?.toString() ?? '',
+                                gender: genderLabel(selectedChild?['sex']),
                                 onEditPressed: () {
                                   openChildDialog(existing: selectedChild);
                                 },
@@ -537,7 +535,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Padding(
                                   padding: EdgeInsets.all(20),
                                   child: Text(
-                                    'Anda belum menambahkan anak.',
+                                    'Anda belum menambah anak.',
                                     style: TextStyle(fontSize: 16),
                                   ),
                                 ),
@@ -559,7 +557,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             latestMeasurement?['height'] == null
                                             ? '--'
                                             : '${(latestMeasurement!['height'] as num).toStringAsFixed(1)} cm',
-                                        subtitle: 'Latest',
+                                        subtitle: 'Terkini',
                                       ),
                                     ),
                                     const VerticalDivider(width: 1),
@@ -570,7 +568,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             latestMeasurement?['weight'] == null
                                             ? '--'
                                             : '${(latestMeasurement!['weight'] as num).toStringAsFixed(1)} kg',
-                                        subtitle: 'Latest',
+                                        subtitle: 'Terkini',
                                       ),
                                     ),
                                     const VerticalDivider(width: 1),
@@ -578,7 +576,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: MeasurementTile(
                                         label: 'BMI',
                                         value: _bmiText(),
-                                        subtitle: 'Calculated',
+                                        subtitle: 'Dikira',
                                       ),
                                     ),
                                   ],
@@ -586,7 +584,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 24),
                               const Text(
-                                'Growth Status (Height-for-Age)',
+                                'Status Tumbesaran (Tinggi Mengikut Umur)',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -597,23 +595,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                 GrowthStatusCard(
                                   title: growthStatus.title,
                                   zScoreText:
-                                      'Height-for-Age Z-score (HAZ): ${haz!.toStringAsFixed(1)}',
+                                      'Skor-Z Tinggi Mengikut Umur (HAZ): ${haz!.toStringAsFixed(2)}',
                                   rangeText: growthStatus.rangeText,
                                   color: growthStatus.color,
                                 )
                               else
                                 const Text(
-                                  'Growth status is unavailable. Check the birth date, measurement and WHO growth data.',
+                                  'Status tumbesaran tidak tersedia. Sila semak tarikh lahir, ukuran dan data tumbesaran WHO.',
                                   style: TextStyle(color: Colors.black54),
                                 ),
                               const SizedBox(height: 12),
                               const RecommendedActionCard(
                                 message:
-                                    'Provide nutritious meals and monitor growth regularly. Consult a healthcare professional for further assessment.',
+                                    'Sediakan makanan berkhasiat dan pantau tumbesaran secara berkala. Dapatkan nasihat profesional kesihatan untuk penilaian lanjut.',
+                              ),
+                              const SizedBox(height: 20),
+                              const HomeCarousel(
+                                images: [
+                                  'assets/carousel/Tip Bantut.png',
+                                  'assets/carousel/Tip KZM.png',
+                                  'assets/carousel/Keperluan Tidur_.png',
+                                  'assets/carousel/Keperluan Aktiviti Fizikal.png',
+                                ],
                               ),
                               const SizedBox(height: 20),
                               GridView.count(
                                 crossAxisCount: 2,
+                                childAspectRatio: 1.6,
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 mainAxisSpacing: 12,
@@ -655,6 +663,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                           ],
                         ),
+                      ),
                       ),
               ),
             ),
@@ -711,18 +720,18 @@ class _Header extends StatelessWidget {
 
 enum GrowthStatus {
   normal(
-    'Normal Growth',
-    'Within normal range (HAZ ≥ -2 SD)',
+    'Tumbesaran Normal',
+    'Dalam julat normal (HAZ ≥ -2 SD)',
     Color(0xFF2E9E5B),
   ),
   stunting(
-    'Stunting Detected',
-    'Below -2 SD (Stunting range)',
+    'Bantut Dikesan',
+    'Bawah -2 SD (julat bantut)',
     Color(0xFFD32F2F),
   ),
   severeStunting(
-    'Severe Stunting Detected',
-    'Below -3 SD (Severe stunting range)',
+    'Bantut Teruk Dikesan',
+    'Bawah -3 SD (julat bantut teruk)',
     Color(0xFFB71C1C),
   );
 
@@ -994,7 +1003,7 @@ class ProfileCard extends StatelessWidget {
         TextButton.icon(
           onPressed: onEditPressed,
           icon: const Icon(Icons.edit, size: 16),
-          label: const Text('Edit Profile'),
+          label: const Text('Kemas Kini Profil'),
           style: TextButton.styleFrom(
             foregroundColor: const Color(0xFF1E88E5),
             backgroundColor: const Color(0xFFE3F0FD),
@@ -1002,6 +1011,239 @@ class ProfileCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Add/edit child form. It owns its TextEditingController so the controller
+/// is only disposed once the dialog has fully closed (disposing it while the
+/// close animation runs crashes when the keyboard is still open).
+class _ChildFormDialog extends StatefulWidget {
+  final Map<String, Object?>? existing;
+
+  const _ChildFormDialog({this.existing});
+
+  @override
+  State<_ChildFormDialog> createState() => _ChildFormDialogState();
+}
+
+class _ChildFormDialogState extends State<_ChildFormDialog> {
+  late final TextEditingController nameController;
+  DateTime? birth;
+  late String sex;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    nameController = TextEditingController(
+      text: existing?['name']?.toString() ?? '',
+    );
+    birth = existing == null
+        ? null
+        : DateTime.tryParse(existing['birth']?.toString() ?? '');
+    // Stored as 'boy'/'girl' (what growth.dart reads); shown in Malay.
+    sex = _HomeScreenState.normalizeSex(existing?['sex']) ?? 'boy';
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = widget.existing == null;
+
+    return AlertDialog(
+      title: Text(isNew ? 'Tambah Anak' : 'Kemas Kini Anak'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Nama anak',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.calendar_month),
+              title: Text(
+                birth == null
+                    ? 'Pilih tarikh lahir'
+                    : '${birth!.day}/${birth!.month}/${birth!.year}',
+              ),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: birth ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now(),
+                );
+
+                if (picked != null && mounted) {
+                  setState(() => birth = picked);
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: sex,
+              decoration: const InputDecoration(
+                labelText: 'Jantina',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'boy', child: Text('Lelaki')),
+                DropdownMenuItem(value: 'girl', child: Text('Perempuan')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => sex = value);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        if (!isNew)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, {'delete': true}),
+            child: const Text('Padam'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (nameController.text.trim().isEmpty || birth == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Sila masukkan nama dan tarikh lahir.'),
+                ),
+              );
+              return;
+            }
+
+            Navigator.pop(context, {
+              'name': nameController.text.trim(),
+              'birth':
+                  '${birth!.year}-${birth!.month.toString().padLeft(2, '0')}-${birth!.day.toString().padLeft(2, '0')}',
+              'sex': sex,
+            });
+          },
+          child: Text(isNew ? 'Tambah' : 'Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Auto-sliding carousel of tall infographic images, shown whole (no cropping).
+class HomeCarousel extends StatefulWidget {
+  final List<String> images;
+  final Duration interval;
+
+  const HomeCarousel({
+    super.key,
+    required this.images,
+    this.interval = const Duration(seconds: 5),
+  });
+
+  @override
+  State<HomeCarousel> createState() => _HomeCarouselState();
+}
+
+class _HomeCarouselState extends State<HomeCarousel> {
+  final _controller = PageController();
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _restartTimer();
+  }
+
+  // Restarted after every page change so a manual swipe gets a full interval.
+  void _restartTimer() {
+    _timer?.cancel();
+    if (widget.images.length < 2) return;
+    _timer = Timer(widget.interval, () {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.animateToPage(
+        (_page + 1) % widget.images.length,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    return Column(
+      children: [
+        // Images are 2:3 portrait; match that so they fill the slide exactly.
+        AspectRatio(
+          aspectRatio: 2 / 3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: LayoutBuilder(
+              builder: (context, constraints) => PageView.builder(
+                controller: _controller,
+                itemCount: widget.images.length,
+                onPageChanged: (i) {
+                  setState(() => _page = i);
+                  _restartTimer();
+                },
+                itemBuilder: (context, i) => ColoredBox(
+                  color: Colors.white,
+                  child: Image.asset(
+                    widget.images[i],
+                    fit: BoxFit.contain,
+                    // Decode at display size; the source files are ~2 MB each.
+                    cacheWidth: (constraints.maxWidth * dpr).round(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < widget.images.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: i == _page ? 20 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: i == _page ? const Color(0xFF1E88E5) : Colors.black26,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ],
         ),
       ],
     );
