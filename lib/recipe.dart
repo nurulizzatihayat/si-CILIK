@@ -33,6 +33,7 @@ class Recipe {
   final String name;
   final String description;
   final String emoji;
+  final String? image;
   final Color color;
   final List<String> ingredients;
   final List<String> steps;
@@ -50,6 +51,7 @@ class Recipe {
     required this.name,
     required this.description,
     required this.emoji,
+    this.image,
     required this.color,
     required this.ingredients,
     required this.steps,
@@ -101,6 +103,7 @@ class Recipe {
       name: data['name']?.toString() ?? 'Untitled Recipe',
       description: data['description']?.toString() ?? '',
       emoji: data['emoji']?.toString() ?? '🍲',
+      image: data['image']?.toString(),
       color: const Color(0xFFE8E5FA),
       ingredients: readStringList(data['ingredients']),
       steps: readStringList(data['steps']),
@@ -494,6 +497,49 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 }
+// --------------------------------------------------
+// RECIPE IMAGE
+// --------------------------------------------------
+
+Widget _buildRecipeImage(
+  Recipe recipe, {
+  required double width,
+  required double height,
+}) {
+  final imagePath = recipe.image?.trim();
+
+  if (imagePath == null || imagePath.isEmpty) {
+    return Container(
+      width: width,
+      height: height,
+      color: recipe.color,
+      alignment: Alignment.center,
+      child: Text(
+        recipe.emoji,
+        style: TextStyle(fontSize: height * 0.48),
+      ),
+    );
+  }
+
+  return Image.asset(
+    imagePath,
+    width: width,
+    height: height,
+    fit: BoxFit.cover,
+    errorBuilder: (context, error, stackTrace) {
+      return Container(
+        width: width,
+        height: height,
+        color: recipe.color,
+        alignment: Alignment.center,
+        child: Text(
+          recipe.emoji,
+          style: TextStyle(fontSize: height * 0.48),
+        ),
+      );
+    },
+  );
+}
 
 // --------------------------------------------------
 // RECIPE CARD
@@ -569,15 +615,10 @@ class RecipeCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Container(
+                child: _buildRecipeImage(
+                  recipe,
                   width: 104,
                   height: 100,
-                  color: recipe.color,
-                  alignment: Alignment.center,
-                  child: Text(
-                    recipe.emoji,
-                    style: const TextStyle(fontSize: 48),
-                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -730,13 +771,13 @@ class RecipeDetailPage extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         alignment: Alignment.center,
-                        child: Text(
-                          recipe.emoji,
-                          style: const TextStyle(fontSize: 88),
+                        child: _buildRecipeImage(
+                          recipe,
+                          width: double.infinity,
+                          height: 190,
                         ),
                       ),
                       const SizedBox(height: 18),
-
                       // RECIPE NAME
                       Text(
                         recipe.name,

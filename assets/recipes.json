@@ -2,6 +2,7 @@
   {
     "id": "1",
     "name": "Resepi Sosej Sihat Homemade",
+    "image": "assets/recipe/recipe_01_sosej_sihat_homemade.png",
     "description": "Sosej ayam buatan sendiri yang lebih sihat, lembut dan berjus.",
     "yield": "± 10–12 batang sosej",
     "advantages": [
@@ -50,6 +51,7 @@
   {
     "id": "2",
     "name": "Jejari Keledek (Rangup & Sedap)",
+    "image": "assets/recipe/recipe_02_jejari_keledek.png",
     "description": "Jejari keledek yang dibakar, dimasak menggunakan air fryer atau digoreng cetek.",
     "ingredients": [
       "2 biji keledek sederhana (± 300 g)",
@@ -94,6 +96,7 @@
   {
     "id": "3",
     "name": "Nugget Ayam Homemade dengan Sayur",
+    "image": "assets/recipe/recipe_03_nugget_ayam_homemade_dengan_sayur.png",
     "description": "Nugget ayam homemade dengan sayur, sumber protein dan kurang garam.",
     "advantages": [
       "Sumber Protein",
@@ -142,6 +145,7 @@
   {
     "id": "4",
     "name": "Resepi Bingsu Pisang & Kacang Merah (Versi Sihat & Homemade)",
+    "image": "assets/recipe/recipe_04_bingsu_pisang_kacang_merah.png",
     "description": "Bingsu homemade menggunakan ais susu, pisang, kacang merah dan kacang tanah.",
     "yield": "2 hidangan kecil",
     "ingredients": [
@@ -201,6 +205,7 @@
   {
     "id": "5",
     "name": "Bubur Nasi Ayam",
+    "image": "assets/recipe/recipe_05_bubur_nasi_ayam.png",
     "ingredients": [
       "1½ cawan (210g) beras",
       "1 batang (150g) lobak merah, dihiris nipis",
@@ -238,6 +243,7 @@
   {
     "id": "6",
     "name": "Bubur Ayam Ceria",
+    "image": "assets/recipe/recipe_06_bubur_ayam_ceria.png",
     "ingredients": [
       "1½ cawan (210g) beras",
       "3 keping (240g) ayam bahagian dada, dipotong dadu kecil",
@@ -277,6 +283,7 @@
   {
     "id": "7",
     "name": "Bubur Ayam 2 Rasa",
+    "image": "assets/recipe/recipe_07_bubur_ayam_2_rasa.png",
     "ingredients": [
       "6 sudu makan (50g) beras",
       "3 sudu makan (25g) isi ayam bahagian dada, dipotong dadu kecil",
@@ -325,6 +332,7 @@
   {
     "id": "8",
     "name": "Bubur Nasi Kuning Merah",
+    "image": "assets/recipe/recipe_08_bubur_nasi_kuning_merah.png",
     "ingredients": [
       "2 sudu makan (20g) beras",
       "2 sudu makan (15g) oat",
@@ -355,6 +363,7 @@
   {
     "id": "9",
     "name": "Bubur Lambuk Si Manja",
+    "image": "assets/recipe/recipe_09_bubur_lambuk_si_manja.png",
     "ingredients": [
       "6 sudu makan (50g) beras, dibasuh",
       "1 keping (80g) ayam bahagian dada,",
@@ -392,6 +401,7 @@
   {
     "id": "10",
     "name": "Bubur Nasi Lampu Isyarat",
+    "image": "assets/recipe/recipe_10_bubur_nasi_lampu_isyarat.png",
     "ingredients": [
       "4 sudu makan (40g) beras merah",
       "½ keping (40g) ayam bahagian dada,",
@@ -430,6 +440,7 @@
   {
     "id": "11",
     "name": "Bubur Nasi Warna Warni",
+    "image": "assets/recipe/recipe_11_bubur_nasi_warna_warni.png",
     "ingredients": [
       "4 sudu makan (40g) beras",
       "1 biji (75g) ubi kayu bersaiz kecil, dipotong dadu",
@@ -464,6 +475,7 @@
   {
     "id": "12",
     "name": "Bubur Nasi Pelangi",
+    "image": "assets/recipe/recipe_12_bubur_nasi_pelangi.png",
     "ingredients": [
       "5 sudu makan (50g) beras, dibasuh",
       "1 sudu makan (7g) ikan bilis tanpa kepala dan tulang, dicincang halus",
@@ -498,6 +510,7 @@
   {
     "id": "13",
     "name": "Bubur Oats Istimewa",
+    "image": "assets/recipe/recipe_13_bubur_oats_istimewa.png",
     "ingredients": [
       "2 sudu makan (15g) oat biasa",
       "2 sudu makan (20g) pisang/ epal merah/ betik/ strawberi, dipuri",
@@ -529,6 +542,7 @@
   {
     "id": "14",
     "name": "Bubur Oat Tutti Fruitti",
+    "image": "assets/recipe/recipe_14_bubur_oat_tutti_fruitti.png",
     "ingredients": [
       "5 sudu makan (45g) oat segera",
       "1 sudu makan (10g) strawberi, dipotong kecil",
@@ -565,6 +579,7 @@
   {
     "id": "15",
     "name": "Nasi Goreng Lobak Merah",
+    "image": "assets/recipe/recipe_15_nasi_goreng_lobak_merah.png",
     "ingredients": [
       "3 senduk/ 1½ cawan (150g) nasi",
       "3 sudu makan (30g) sayur campur",
@@ -599,6 +614,7 @@
   {
     "id": "16",
     "name": "Nasi Goreng Si Kecil",
+    "image": "assets/recipe/recipe_16_nasi_goreng_si_kecil.png",
     "ingredients": [
       "3 senduk/ 1½ cawan (150g) nasi",
       "1 keping (80g) ayam bahagian dada, dipotong kecil",
@@ -631,6 +647,7 @@
   {
     "id": "17",
     "name": "Nasi Goreng Warna Warni",
+    "image": "assets/recipe/recipe_17_nasi_goreng_warna_warni.png",
     "ingredients": [
       "3 senduk/ 1½ cawan (150g) nasi",
       "1 keping (80g) ayam bahagian dada,",
@@ -672,6 +689,7 @@
   {
     "id": "18",
     "name": "Mi Sua Sup",
+    "image": "assets/recipe/recipe_18_mi_sua_sup.png",
     "ingredients": [
       "2 ikat kecil (70g) mi sua, direndam",
       "½ keping (40g) ayam bahagian dada, dicincang bersama sedikit garam",
@@ -709,6 +727,7 @@
   {
     "id": "19",
     "name": "Bihun Sizzling",
+    "image": "assets/recipe/recipe_19_bihun_sizzling.png",
     "ingredients": [
       "1 cawan (80g) bihun, direndam",
       "½ keping (40g) ayam bahagian dada, dihiris halus",
@@ -745,6 +764,7 @@
   {
     "id": "20",
     "name": "Bihun Soto",
+    "image": "assets/recipe/recipe_20_bihun_soto.png",
     "ingredients": [
       "¼ keping (35g) bihun, direndam dan ditoskan",
       "½ keping (40g) ayam bahagian dada,",
@@ -792,6 +812,7 @@
   {
     "id": "21",
     "name": "Bihun Sup",
+    "image": "assets/recipe/recipe_21_bihun_sup.png",
     "ingredients": [
       "2⁄³ paket (330g) bihun, dicelur dan ditos",
       "3 keping (240g) ayam bahagian dada,",
@@ -835,6 +856,7 @@
   {
     "id": "22",
     "name": "Burung Dalam Sarang (Spageti Berkuah)",
+    "image": "assets/recipe/recipe_22_burung_dalam_sarang_spageti.png",
     "ingredients": [
       "1½ cawan (150g) spageti, direbus",
       "6 biji (80g) telur puyuh, direbus",
@@ -878,6 +900,7 @@
   {
     "id": "23",
     "name": "Makaroni Ceria",
+    "image": "assets/recipe/recipe_23_makaroni_ceria.png",
     "ingredients": [
       "1 cawan (100g) makaroni, direbus",
       "2 sudu makan (25g) isi ayam, dicincang atau 2 sudu makan (25g) isi ikan,",
@@ -918,6 +941,7 @@
   {
     "id": "24",
     "name": "Spageti Bolognaise",
+    "image": "assets/recipe/recipe_24_spageti_bolognaise.png",
     "ingredients": [
       "1 cawan (10 batang, 35g) spageti, direbus hingga lembut",
       "2 sudu makan (20g) isi ayam, dicincang dan diperap dengan garam dan serbuk",
@@ -953,6 +977,7 @@
   {
     "id": "25",
     "name": "Tauhu Bergedel Dua Benua",
+    "image": "assets/recipe/recipe_25_tauhu_bergedel_dua_benua.png",
     "ingredients": [
       "2 keping (200g) tauhu keras",
       "3 sudu makan (20g) ikan bilis, dibersihkan dan dikisar",
@@ -992,6 +1017,7 @@
   {
     "id": "26",
     "name": "Telur Bersama Lobak Merah dan Ayam",
+    "image": "assets/recipe/recipe_26_telur_bersama_lobak_merah_dan_ayam.png",
     "ingredients": [
       "5 biji (250g) telur, dipukul",
       "3 hirisan (90g) isi ayam, dicincang",
@@ -1027,6 +1053,7 @@
   {
     "id": "27",
     "name": "Mama Kesayangan",
+    "image": "assets/recipe/recipe_27_mama_kesayangan.png",
     "ingredients": [
       "a) Daun ubi keledek goreng:",
       "2 batang (30g) daun ubi keledek, dipotong dalam saiz 1.5cm",
@@ -1111,6 +1138,7 @@
   {
     "id": "28",
     "name": "Biskut Teether",
+    "image": "assets/recipe/recipe_28_biskut_teether.png",
     "ingredients": [
       "1 cawan (50ml) jus buah",
       "1 cawan (70g) tepung gandum",
@@ -1141,6 +1169,7 @@
   {
     "id": "29",
     "name": "Kentang Bakar Yummy (Mini Lasagna)",
+    "image": "assets/recipe/recipe_29_kentang_bakar_yummy_mini_lasagna.png",
     "ingredients": [
       "½ keping (40g) isi ayam, direbus dan dicincang halus",
       "1 biji (50g) ubi kentang, direbus dan dilenyek",
@@ -1177,6 +1206,7 @@
   {
     "id": "30",
     "name": "Nugget Ayam Dinosaur dan Epal",
+    "image": "assets/recipe/recipe_30_nugget_ayam_dinosaur_dan_epal.png",
     "ingredients": [
       "4 keping (120g) isi ayam, dipotong dadu kecil",
       "1 biji (100g) epal, dibuang kulit dan dipotong dadu kecil",
@@ -1214,6 +1244,7 @@
   {
     "id": "31",
     "name": "Kuih Cara",
+    "image": "assets/recipe/recipe_31_kuih_cara.png",
     "ingredients": [
       "7 sudu makan (50g) tepung gandum",
       "1 sudu makan (10g) daun pandan, dikisar dengan air dan ditapis",
@@ -1251,6 +1282,7 @@
   {
     "id": "32",
     "name": "Lempeng",
+    "image": "assets/recipe/recipe_32_lempeng.png",
     "ingredients": [
       "8 ¼ sudu makan (60g) tepung gandum",
       "¼ sudu teh (1.25g) serbuk soda bikarbonat",
@@ -1283,6 +1315,7 @@
   {
     "id": "33",
     "name": "Pizza Mudah untuk Si Manja",
+    "image": "assets/recipe/recipe_33_pizza_mudah_untuk_si_manja.png",
     "ingredients": [
       "2 keping (60g) roti , dibuang kulit",
       "1 hiris (30g) isi ayam, direbus dan dihiris",
@@ -1316,6 +1349,7 @@
   {
     "id": "34",
     "name": "Puding Roti Ooo Lala",
+    "image": "assets/recipe/recipe_34_puding_roti_ooo_lala.png",
     "ingredients": [
       "1 keping (30g) roti",
       "1 biji (50g) telur",
@@ -1348,6 +1382,7 @@
   {
     "id": "35",
     "name": "Roti Bakar Bersalut Keju dan Sayur",
+    "image": "assets/recipe/recipe_35_roti_bakar_bersalut_keju_dan_sayur.png",
     "ingredients": [
       "2 keping (60g) roti",
       "2 sudu makan (15g) lada benggala , timun dan saderi, dipotong dadu kecil",
@@ -1379,6 +1414,7 @@
   {
     "id": "36",
     "name": "Sandwic Taukua",
+    "image": "assets/recipe/recipe_36_sandwic_taukua.png",
     "ingredients": [
       "Bahan sandwic:",
       "2 keping (200g) taukua, dipotong kepada 2 bahagian",
@@ -1448,6 +1484,7 @@
   {
     "id": "37",
     "name": "Sandwic Telur Mami",
+    "image": "assets/recipe/recipe_37_sandwic_telur_mami.png",
     "ingredients": [
       "20 keping (600g) roti",
       "8 biji (400g) telur, dipukul",
@@ -1489,6 +1526,7 @@
   {
     "id": "38",
     "name": "Tau Fu Fa",
+    "image": "assets/recipe/recipe_38_tau_fu_fa.png",
     "ingredients": [
       "1 bekas (200g) tauhu lembut",
       "6 biji (60g) kurma, dibuang kulit, dipotong dadu kecil",
@@ -1517,6 +1555,7 @@
   {
     "id": "39",
     "name": "Titisan Kasih Sayang (Cucur Sayur)",
+    "image": "assets/recipe/recipe_39_titisan_kasih_sayang_cucur_sayur.png",
     "ingredients": [
       "14 sudu makan (100g) tepung gandum",
       "5 batang (5g) daun kucai, dicincang halus",
@@ -1551,6 +1590,7 @@
   {
     "id": "40",
     "name": "Sup Suhun Bersama Cendawan dan Kubis",
+    "image": "assets/recipe/recipe_40_sup_suhun_bersama_cendawan_dan_kubis.png",
     "ingredients": [
       "1 kuntum (5g) cendawan,",
       "1 ikat kecil (50g) suhun, direndam",
@@ -1584,6 +1624,7 @@
   {
     "id": "41",
     "name": "Sup Bebola Ikan",
+    "image": "assets/recipe/recipe_41_sup_bebola_ikan.png",
     "ingredients": [
       "1 paket (160g) bebola ikan, dipotong",
       "2 biji (180g) kentang, dipotong dadu kecil",
@@ -1617,6 +1658,7 @@
   {
     "id": "42",
     "name": "Sup Bebola Ikan (Home-Made)",
+    "image": "assets/recipe/recipe_42_sup_bebola_ikan_homemade.png",
     "ingredients": [
       "½ ekor (350g) ikan tenggiri bersaiz sederhana",
       "1 potong (150g) ikan tauhu",
@@ -1663,6 +1705,7 @@
   {
     "id": "43",
     "name": "Sup Tom Yam Campur",
+    "image": "assets/recipe/recipe_43_sup_tom_yam_campur.png",
     "ingredients": [
       "3 keping (250g) ayam bahagian dada,",
       "10 ekor (250g) udang harimau,",

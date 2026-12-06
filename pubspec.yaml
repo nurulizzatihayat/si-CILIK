@@ -74,10 +74,7 @@ flutter:
     - assets/who/growth_curves.csv
     - assets/characters/children.png
     - assets/Panduan-Diet-v2026.pdf
-    - assets/recipe/Perbezaan Harga Bingsu.png
-    - assets/recipe/Perbezaan Harga Keledek.png
-    - assets/recipe/Perbezaan Harga Nuget.png
-    - assets/recipe/Perbezaan Harga Sosej.png
+    - assets/recipe/
     - assets/sicilik-logo.png
     - assets/nutrition_reference/
     - assets/nutrition_meals/
