@@ -66,10 +66,6 @@ final _recipeAmount = RegExp(
   r'^(?:[±~≈]\s*)?(\d+(?:[.,]\d+)?)\s*(kcal|mg|g)$',
   caseSensitive: false,
 );
-final _recipeEnergyLabel = RegExp(
-  r'^(?:[±~≈]\s*)?\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*kcal$',
-  caseSensitive: false,
-);
 
 bool _recipeFitsAge(Recipe recipe, int age) {
   final minimum = recipe.minAgeMonths;
@@ -82,9 +78,9 @@ bool _recipeFitsAge(Recipe recipe, int age) {
         age <= maximum;
   }
 
-  final label = _text(
-    recipe.ageSuitability,
-  ).toLowerCase().replaceFirst(_recipeAgePrefix, '');
+  final label = _text(recipe.ageSuitability)
+      .toLowerCase()
+      .replaceFirst(_recipeAgePrefix, '');
   final range = _recipeAgeRange.firstMatch(label);
   if (range != null) {
     final finalUnit = range[4]!;
@@ -313,6 +309,121 @@ const _referenceDishes = {
   ],
 };
 
+typedef _FoodPortion = ({double grams, List<double> per100g});
+typedef _ReferenceMealNutrition = ({List<_FoodPortion> foods, bool partial});
+
+// USDA SR 01211, whole milk. Estimate 250 ml as 256 g.
+const _referenceMilk = (grams: 256.0, per100g: [61.0, 3.15, 113.0, 0.03]);
+
+const _referenceBread = (
+  grams: 28.0,
+  per100g: [256.2, 9.7, 40.0, 3.0],
+); // MyFCD 101051
+const _referenceEgg = [155.0, 12.9, 57.0, 2.4]; // MyFCD 109006
+const _referenceChicken = [151.0, 18.4, 8.0, 0.9]; // MyFCD 108013
+const _referenceFish = [111.0, 22.3, 123.0, 1.3]; // MyFCD 110112, selayang
+const _referencePapaya = [35.0, 1.5, 11.0, 0.7]; // MyFCD 106066
+const _referenceBanana = [99.0, 1.4, 0.0, 0.2]; // MyFCD 106010, pisang mas
+const _referenceRice = [130.1, 2.3, 3.0, 0.2]; // MyFCD 101014
+const _referenceMango = [60.0, 0.82, 11.0, 0.16]; // USDA FDC 169910
+
+// Gram equivalents are approximate edible portions of the illustrated
+// household measures. Porridge itself needs a recipe or a solids weight.
+const _referenceMealNutrition = <String, List<_ReferenceMealNutrition>>{
+  'A': [
+    (foods: [(grams: 5, per100g: _referenceChicken)], partial: true),
+    (foods: [(grams: 10, per100g: _referenceBanana)], partial: true),
+    (foods: [(grams: 15, per100g: _referenceFish)], partial: true),
+    (foods: [(grams: 10, per100g: _referencePapaya)], partial: false),
+    (foods: [(grams: 10, per100g: _referenceChicken)], partial: true),
+  ],
+  'C': [
+    (foods: [(grams: 5, per100g: _referenceChicken)], partial: true),
+    (foods: [(grams: 23, per100g: _referencePapaya)], partial: false),
+    (foods: [(grams: 5, per100g: _referenceChicken)], partial: true),
+    (foods: [(grams: 21, per100g: _referenceMango)], partial: false),
+    (foods: [(grams: 30, per100g: _referenceFish)], partial: true),
+  ],
+  'E': [
+    (
+      foods: [
+        _referenceBread,
+        (grams: 11.5, per100g: _referenceEgg),
+        (grams: 20, per100g: [403, 22.87, 710, 0.14]), // USDA FDC 173414
+      ],
+      partial: true,
+    ),
+    (
+      foods: [
+        (grams: 91, per100g: [52, 0.26, 6, 0.12]), // USDA FDC 171688
+        _referenceMilk,
+      ],
+      partial: false,
+    ),
+    (foods: [(grams: 119, per100g: _referenceRice)], partial: true),
+    (foods: [(grams: 50, per100g: _referenceMango)], partial: true),
+    (
+      foods: [
+        (grams: 124, per100g: [158, 5.8, 7, 0.5]),
+      ], // USDA FDC 168928
+      partial: true,
+    ),
+    (foods: [_referenceMilk], partial: false),
+  ],
+  'H': _referenceHNutrition,
+};
+
+// Portion weights are estimates from KKM illustrations H–J. Values are
+// ordered as energy (kcal), protein (g), calcium (mg) and iron (mg).
+const _referenceHNutrition = <_ReferenceMealNutrition>[
+  (
+    foods: [
+      _referenceBread,
+      (grams: 23, per100g: _referenceEgg),
+      (grams: 5, per100g: [717, 0.85, 24, 0.02]), // USDA SR 01001, butter
+      (grams: 5, per100g: [15, 1.36, 36, 0.86]), // USDA SR 11253, lettuce
+      _referenceMilk,
+    ],
+    partial: false,
+  ),
+  (
+    foods: [
+      (grams: 81, per100g: [241.41, 6.64, 3, 2.04]), // MyFCD R212017
+    ],
+    partial: true,
+  ),
+  (
+    foods: [
+      (grams: 114, per100g: _referenceRice),
+      (grams: 40, per100g: _referenceBanana),
+    ],
+    partial: true,
+  ),
+  (
+    foods: [
+      (grams: 50, per100g: [76, 1.37, 27, 0.72]), // USDA SR 11510
+      (grams: 20, per100g: [127, 8.67, 28, 2.94]), // USDA FDC 175194
+    ],
+    partial: true,
+  ),
+  (
+    foods: [
+      (grams: 120, per100g: [165, 5.5, 19, 1.3]), // MyFCD 221010
+      (grams: 80, per100g: _referencePapaya),
+    ],
+    partial: true,
+  ),
+  (foods: [_referenceMilk], partial: true),
+];
+
+Map<String, double> _referenceNutrition(List<_FoodPortion> foods) => {
+  for (final nutrient in _Nutrient.values)
+    nutrient.name: foods.fold(
+      0.0,
+      (total, food) => total + food.grams * food.per100g[nutrient.index] / 100,
+    ),
+};
+
 enum _MealSlot {
   breakfast('Sarapan', Icons.wb_sunny_rounded, mealOrange),
   morningSnack('Minum pagi', Icons.local_florist_rounded, mealPurple),
@@ -341,6 +452,10 @@ class _Meal {
   String get time => _text(data['time']);
   String get imageUrl => _text(data['imageUrl']);
   Map<String, dynamic> get nutrition => _map(data['nutrition']);
+  bool get hasReferenceNutrition =>
+      data.containsKey('partialReferenceNutrition');
+  bool get hasPartialReferenceNutrition =>
+      data['partialReferenceNutrition'] == true;
 
   bool matchesRecipeServing(Recipe recipe) {
     final serving = _text(recipe.nutrition?['serving']);
@@ -355,9 +470,11 @@ class _Meal {
             : null);
   }
 
-  List<String> get ingredients => _list(
-    data['ingredients'],
-  ).map(_text).where((item) => item.isNotEmpty).toList();
+  List<String> get ingredients =>
+      _list(data['ingredients'])
+          .map(_text)
+          .where((item) => item.isNotEmpty)
+          .toList();
 }
 
 class _Recommendation {
@@ -430,11 +547,8 @@ class NutritionRepository {
     return result;
   }
 
-  Future<Map<String, dynamic>> intake(
-    String owner,
-    String child,
-    String day,
-  ) => _db.getIntake(owner, child, day);
+  Future<Map<String, dynamic>> intake(String owner, String child, String day) =>
+      _db.getIntake(owner, child, day);
 
   Future<void> saveIntake(
     String owner,
@@ -541,9 +655,9 @@ class _MealPlanPageState extends State<MealPlanPage> {
         }
         final ids = children.keys.toList()
           ..sort((a, b) {
-            final order = _text(
-              children[a]?['name'],
-            ).toLowerCase().compareTo(_text(children[b]?['name']).toLowerCase());
+            final order = _text(children[a]?['name'])
+                .toLowerCase()
+                .compareTo(_text(children[b]?['name']).toLowerCase());
             return order == 0 ? a.compareTo(b) : order;
           });
         final childId = children.containsKey(widget.selectedChildId)
@@ -976,6 +1090,11 @@ class _NutritionDayState extends State<_NutritionDay> {
     final preview = widget.previewAge == null
         ? null
         : _referenceMenu(widget.previewAge!);
+    if (preview == null &&
+        meals.isEmpty &&
+        _referenceMenu(widget.age) != null) {
+      return _message('Pilih umur anak untuk lihat menu rujukan KKM.');
+    }
     if (preview != null && widget.tab == 0) {
       return _referencePlan(
         preview.label,
@@ -990,12 +1109,10 @@ class _NutritionDayState extends State<_NutritionDay> {
       );
     }
     if (widget.tab == 1) {
-      final reference =
-          preview ?? (meals.isEmpty ? _referenceMenu(widget.age) : null);
       return _shopping(
-        reference == null ? meals : _referenceMeals(reference.pages.first),
+        preview == null ? meals : _referenceMeals(preview.pages.first),
         recipes,
-        referenceLabel: reference?.label,
+        referenceLabel: preview?.label,
       );
     }
 
@@ -1004,19 +1121,6 @@ class _NutritionDayState extends State<_NutritionDay> {
       final message = advice.isEmpty
           ? 'Tiada pelan makanan daripada doktor untuk umur dan tarikh ini.'
           : advice;
-      final reference = _referenceMenu(widget.age);
-      if (widget.tab == 0 && reference != null) {
-        return _referencePlan(
-          reference.label,
-          reference.pages,
-          nutrients: _nutrientIntake(
-            intake,
-            recipes,
-            recipeStatus,
-            _referenceMeals(reference.pages.first),
-          ),
-        );
-      }
       if (widget.tab == 0 && widget.age < 6 && advice.isEmpty) {
         return ListView(
           padding: _contentPadding,
@@ -1059,6 +1163,11 @@ class _NutritionDayState extends State<_NutritionDay> {
           'name': dish.name,
           'portion': dish.portion,
           'ingredients': dish.ingredients,
+          'nutrition': _referenceNutrition(
+            _referenceMealNutrition[page]![index].foods,
+          ),
+          'partialReferenceNutrition':
+              _referenceMealNutrition[page]![index].partial,
         },
         _MealSlot.values[index],
         photoAsset: dish.photo,
@@ -1074,6 +1183,7 @@ class _NutritionDayState extends State<_NutritionDay> {
     final message = 'Pratonton menu rujukan KKM · $label';
     final meals = _referenceMeals(pages.first);
     return ListView(
+      key: ValueKey(pages.first),
       padding: _contentPadding,
       children: [
         if (previewOnly)
@@ -1201,16 +1311,6 @@ class _NutritionDayState extends State<_NutritionDay> {
   }
 
   Widget _mealCard(_Meal meal, Recipe? recipe, Map<String, dynamic>? intake) {
-    final calories = _quantity(meal.nutrition[_Nutrient.energy.name]);
-    final recipeServing = _text(recipe?.nutrition?['serving']);
-    final recipeEnergy = recipe?.nutrition?[_Nutrient.energy.name];
-    final recipeLabel = recipeEnergy is num && _quantity(recipeEnergy) != null
-        ? '${_number(recipeEnergy.toDouble())} kcal'
-        : _text(recipeEnergy);
-    final hasRecipeEstimate =
-        recipe != null &&
-        meal.matchesRecipeServing(recipe) &&
-        _recipeEnergyLabel.hasMatch(recipeLabel);
     final recorded = _quantity(_map(intake?[meal.id])['fraction']);
     final compact = widget.compact;
     final completed = widget.completedMeals.contains(meal.id);
@@ -1303,19 +1403,9 @@ class _NutritionDayState extends State<_NutritionDay> {
                             ),
                           ),
                           if (meal.portion.isNotEmpty) Text(meal.portion),
-                          Text(
-                            calories != null
-                                ? '${_number(calories)} kcal bagi hidangan ini'
-                                : hasRecipeEstimate
-                                ? 'Anggaran resipi: $recipeLabel bagi $recipeServing'
-                                : 'Kalori belum tersedia',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
                           for (final nutrient in _Nutrient.values)
-                            if (nutrient != _Nutrient.energy)
+                            if (nutrient != _Nutrient.energy &&
+                                !meal.hasReferenceNutrition)
                               if (meal.amountFor(nutrient, recipe)
                                   case final amount?)
                                 Text(
@@ -1400,9 +1490,7 @@ class _NutritionDayState extends State<_NutritionDay> {
       if (fraction == 0) return 0;
       final meal = mealsById[id];
       final recipe = meal == null ? null : recipes[meal.recipeId];
-      return meal != null && recipe != null && meal.matchesRecipeServing(recipe)
-          ? _scale(_recipeNutrient(recipe, nutrient), fraction)
-          : null;
+      return _scale(meal?.amountFor(nutrient, recipe), fraction);
     }
 
     final entries = <String, Map<String, dynamic>>{
@@ -1424,10 +1512,17 @@ class _NutritionDayState extends State<_NutritionDay> {
               ),
           },
     };
+    final partialReference = meals.any(
+      (meal) =>
+          meal.hasPartialReferenceNutrition &&
+          entries.containsKey(meal.id) &&
+          _quantity(records[meal.id]?['fraction']) != 0,
+    );
     final needs = <_Nutrient, double>{};
     var hasTargets = false;
-    ({double? target, double? consumed, bool incomplete, double? progress})
-    totals(_Nutrient nutrient) {
+    ({double? target, double? consumed, double? progress}) totals(
+      _Nutrient nutrient,
+    ) {
       final target = _quantity(targets[nutrient.name]);
       final amounts = entries.values
           .map((entry) => _quantity(entry[nutrient.name]))
@@ -1436,7 +1531,7 @@ class _NutritionDayState extends State<_NutritionDay> {
       final consumed = known.isEmpty
           ? null
           : known.fold(0.0, (total, value) => total + value);
-      final incomplete = known.length != amounts.length;
+      final incomplete = partialReference || known.length != amounts.length;
       final progress =
           target != null && target > 0 && consumed != null && !incomplete
           ? consumed / target
@@ -1446,12 +1541,7 @@ class _NutritionDayState extends State<_NutritionDay> {
         final remaining = progress == null ? target : target - consumed!;
         if (remaining > 0) needs[nutrient] = remaining;
       }
-      return (
-        target: target,
-        consumed: consumed,
-        incomplete: incomplete,
-        progress: progress,
-      );
+      return (target: target, consumed: consumed, progress: progress);
     }
 
     final stats = {
@@ -1472,7 +1562,7 @@ class _NutritionDayState extends State<_NutritionDay> {
     final serving = _text(previewRecipe?.nutrition?['serving']);
 
     Widget tile(_Nutrient nutrient) {
-      final (:target, :consumed, :incomplete, :progress) = stats[nutrient]!;
+      final (:target, :consumed, :progress) = stats[nutrient]!;
       final estimate = previewRecipe == null || serving.isEmpty
           ? null
           : _recipeNutrient(previewRecipe, nutrient);
@@ -1504,14 +1594,8 @@ class _NutritionDayState extends State<_NutritionDay> {
                             : 'Tiada data dalam resipi'
                       : 'Anggaran bagi bahagian dipilih',
                 )
-              else
-                Text(
-                  target == null
-                      ? 'Tiada sasaran'
-                      : 'Sasaran ${_number(target)} ${nutrient.unit}',
-                ),
-              if (previewRecipe == null && incomplete)
-                const Text('Data tidak lengkap'),
+              else if (target != null)
+                Text('Sasaran ${_number(target)} ${nutrient.unit}'),
               if (previewRecipe == null && progress != null) ...[
                 const SizedBox(height: 8),
                 LinearProgressIndicator(
