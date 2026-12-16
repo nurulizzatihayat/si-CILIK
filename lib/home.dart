@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'database.dart';
 import 'growth.dart' show completedAgeMonths, estimateGrowthZScore;
+import 'reminders_page.dart';
 
 class HomeScreen extends StatefulWidget {
   final String ownerId;
@@ -39,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool saving = false;
   String? error;
   double? haz;
+  int _unreadReminderCount = 0;
   int _loadRequest = 0;
 
   @override
@@ -160,6 +162,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (widget.initialChildId == null && currentId is String) {
         widget.onChildSelected?.call(currentId);
       }
+
+      unawaited(_refreshUnreadCount());
     } catch (e) {
       debugPrint('Growth load failed: $e');
 
@@ -186,6 +190,32 @@ class _HomeScreenState extends State<HomeScreen> {
       selectId: widget.initialChildId ?? selectedChild?['id']?.toString(),
       silent: true,
     );
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ReminderPage(
+          ownerId: widget.ownerId,
+          onOpenGrowth: (childId) {
+            Navigator.of(context).pop();
+            widget.onChildSelected?.call(childId);
+            widget.onNavigate(1);
+          },
+        ),
+      ),
+    );
+    await _refreshUnreadCount();
+  }
+
+  Future<void> _refreshUnreadCount() async {
+    try {
+      final count = await ReminderService.unreadCount(widget.ownerId);
+      if (!mounted) return;
+      setState(() => _unreadReminderCount = count);
+    } catch (e) {
+      debugPrint('Unread reminder count could not be loaded: $e');
+    }
   }
 
   double? calculateHaz(
@@ -446,7 +476,10 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: false,
         child: Column(
           children: [
-            const _Header(),
+            _Header(
+              onNotificationsTap: _openNotifications,
+              unreadReminderCount: _unreadReminderCount,
+            ),
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -675,7 +708,13 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  final VoidCallback onNotificationsTap;
+  final int unreadReminderCount;
+
+  const _Header({
+    required this.onNotificationsTap,
+    required this.unreadReminderCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -708,9 +747,18 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none, color: Colors.white),
+          Badge(
+            isLabelVisible: unreadReminderCount > 0,
+            backgroundColor: Colors.red,
+            textColor: Colors.white,
+            label: Text(
+              unreadReminderCount > 99 ? '99+' : '$unreadReminderCount',
+            ),
+            child: IconButton(
+              tooltip: 'Peringatan ukuran bulanan',
+              onPressed: onNotificationsTap,
+              icon: const Icon(Icons.notifications_none, color: Colors.white),
+            ),
           ),
         ],
       ),
