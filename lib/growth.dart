@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest_10y.dart' as timezone_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import 'database.dart';
 
@@ -52,7 +54,6 @@ class _GrowthPageState extends State<GrowthPage> {
   bool loading = true;
   String? error;
   int loadRequest = 0;
-  String? reminderKey;
 
   @override
   void initState() {
@@ -115,16 +116,31 @@ class _GrowthPageState extends State<GrowthPage> {
         error = null;
       });
 
-      if (widget.visible && id != null && entries.isNotEmpty) {
-        final date = entries.first['date'] as String;
+      if (widget.visible) {
+        for (final child in list) {
+          final childId = child['id'] as String;
+          final childEntries = childId == id
+              ? entries
+              : await repo.measurements(widget.ownerId, childId);
+          if (childEntries.isEmpty) continue;
 
-        final name = list.firstWhere((c) => c['id'] == id)['name'] as String;
+          final name = child['name'] as String;
+          DateTime? firstAddedAt;
 
-        final key = '$id:$date:$name';
+          for (final entry in childEntries) {
+            final createdAt = DateTime.tryParse(
+              entry['createdAt']?.toString() ?? '',
+            );
+            if (createdAt != null &&
+                (firstAddedAt == null || createdAt.isBefore(firstAddedAt))) {
+              firstAddedAt = createdAt;
+            }
+          }
 
-        if (key != reminderKey) {
-          reminderKey = key;
-          _scheduleReminder(id, name, date);
+          if (firstAddedAt != null) {
+            final anchor = firstAddedAt.toIso8601String();
+            await _scheduleReminder(childId, name, anchor);
+          }
         }
       }
     } catch (e, st) {
@@ -139,13 +155,13 @@ class _GrowthPageState extends State<GrowthPage> {
     }
   }
 
-  Future<void> _scheduleReminder(
+  Future<bool> _scheduleReminder(
     String childId,
     String childName,
     String date,
   ) async {
     if (widget.scheduleReminder == null && !GrowthReminders.supported) {
-      return;
+      return false;
     }
 
     try {
@@ -166,7 +182,12 @@ class _GrowthPageState extends State<GrowthPage> {
           ),
         );
       }
-    } catch (_) {
+      return allowed;
+    } catch (e, st) {
+      debugPrint(
+        'Growth reminder scheduling failed for "$childName" ($childId): '
+        '$e\n$st',
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -176,6 +197,7 @@ class _GrowthPageState extends State<GrowthPage> {
           ),
         );
       }
+      return false;
     }
   }
 
@@ -2601,9 +2623,12 @@ class _MonthlyGrowthPainter extends CustomPainter {
 }
 
 class GrowthReminders {
-  static const _channel = MethodChannel('growwell/growth_reminders');
-
   static final _notifications = FlutterLocalNotificationsPlugin();
+  static bool _timeZoneInitialized = false;
+
+  static const _reminderHour = 9;
+  static const _monthsScheduledAhead = 12;
+  static const _monthsToCancel = 24;
 
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -2635,13 +2660,19 @@ class GrowthReminders {
       return false;
     }
 
+    if (!_timeZoneInitialized) {
+      timezone_data.initializeTimeZones();
+      // Singapore shares Malaysia's UTC+8 offset and is present in this
+      // smaller timezone database variant.
+      tz.setLocalLocation(tz.getLocation('Asia/Singapore'));
+      _timeZoneInitialized = true;
+    }
+
     await _notifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
     );
-
-    await _notifications.cancel(id: 731002);
 
     final android = _notifications
         .resolvePlatformSpecificImplementation<
@@ -2649,13 +2680,67 @@ class GrowthReminders {
         >();
 
     final allowed = await android?.requestNotificationsPermission();
+    if (allowed == false) return false;
 
-    await _channel.invokeMethod<void>('schedule', {
-      'childId': childId,
-      'name': childName,
-      'date': latestDate,
-    });
+    final anchor = DateTime.tryParse(latestDate)?.toLocal();
+    if (anchor == null) return false;
 
-    return allowed != false;
+    final now = tz.TZDateTime.now(tz.local);
+    final firstMonth = now.year * 12 + now.month - 1;
+    final anchorDay = anchor.day;
+
+    // Replace this child's existing rolling reminder window.
+    for (var offset = 0; offset < _monthsToCancel; offset++) {
+      final monthIndex = firstMonth + offset;
+      await _notifications.cancel(id: _notificationId(childId, monthIndex));
+    }
+
+    final firstCandidate = _dateInMonth(firstMonth, anchorDay);
+    var startOffset = firstCandidate.isAfter(now) ? 0 : 1;
+
+    for (
+      var offset = startOffset;
+      offset < startOffset + _monthsScheduledAhead;
+      offset++
+    ) {
+      final monthIndex = firstMonth + offset;
+      final scheduledDate = _dateInMonth(monthIndex, anchorDay);
+
+      await _notifications.zonedSchedule(
+        id: _notificationId(childId, monthIndex),
+        title: 'Masa ukur pertumbuhan $childName',
+        body: 'Catat tinggi dan berat $childName untuk bulan ini.',
+        scheduledDate: scheduledDate,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'growth_measurement_reminders',
+            'Peringatan ukuran pertumbuhan',
+            channelDescription:
+                'Peringatan bulanan untuk merekod ukuran pertumbuhan anak.',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+
+    return true;
+  }
+
+  static tz.TZDateTime _dateInMonth(int monthIndex, int anchorDay) {
+    final year = monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final day = anchorDay < lastDay ? anchorDay : lastDay;
+    return tz.TZDateTime(tz.local, year, month, day, _reminderHour);
+  }
+
+  static int _notificationId(String childId, int monthIndex) {
+    var hash = 0x811C9DC5;
+    for (final codeUnit in childId.codeUnits) {
+      hash = ((hash ^ codeUnit) * 0x01000193) & 0x7FFFFFFF;
+    }
+    return 1 + ((hash + monthIndex) % 0x7FFFFFFE);
   }
 }
