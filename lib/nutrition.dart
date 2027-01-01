@@ -718,7 +718,7 @@ class _MealPlanPageState extends State<MealPlanPage> {
         color: mealOrange,
         child: Column(
           children: [
-            _buildHeader(compact),
+            _buildHeader(),
             Expanded(
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(
@@ -741,11 +741,11 @@ class _MealPlanPageState extends State<MealPlanPage> {
     );
   }
 
-  Widget _buildHeader(bool compact) {
+  Widget _buildHeader() {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(compact ? 12 : 16, 12, 8, 16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Row(
           children: [
             const CircleAvatar(
@@ -762,18 +762,18 @@ class _MealPlanPageState extends State<MealPlanPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Pelan Makanan Anak',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: compact ? 22 : 26,
+                      fontSize: 26,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const Text(
-                    'Lihat menu harian dan pengambilan nutrien anak anda.',
+                    'Menu harian dan nutrien anak',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white, fontSize: 13),
