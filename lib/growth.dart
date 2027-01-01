@@ -418,7 +418,11 @@ class _GrowthPageState extends State<GrowthPage> {
 
   static const green = Color(0xFF1DA270);
 
-  static const labels = ['Risiko bantut', 'Risiko kurang berat', 'BMI anak'];
+  static const labels = [
+    'Status tinggi anak',
+    'Status berat anak',
+    'Status BMI anak',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -758,6 +762,12 @@ String ageInMonths(DateTime birth, DateTime date) {
   return '$months bulan';
 }
 
+({String thinness, String severeThinness}) _bmiThinnessLabels(
+  bool usesWho2006,
+) => usesWho2006
+    ? (thinness: 'Susut', severeThinness: 'Susut teruk')
+    : (thinness: 'Kurus', severeThinness: 'Kurus teruk');
+
 class MeasurementHistory extends StatelessWidget {
   final Map<String, Object?> child;
   final List<Map<String, Object?>> records;
@@ -902,13 +912,14 @@ class MeasurementHistory extends StatelessWidget {
                 zScore > (age <= 60 ? 3 : 2);
             final bmiThinness = isBmi && zScore != null && zScore < -2;
             final bmiSevereThinness = isBmi && zScore != null && zScore < -3;
+            final thinnessLabels = _bmiThinnessLabels(year == 2006);
             final status = zScore == null
                 ? '—'
                 : isBmi
                 ? bmiSevereThinness
-                      ? 'Terlalu kurus'
+                      ? thinnessLabels.severeThinness
                       : bmiThinness
-                      ? 'Kurus'
+                      ? thinnessLabels.thinness
                       : bmiObesity
                       ? 'Obesiti'
                       : bmiOverweight
@@ -1243,6 +1254,8 @@ class _GrowthPainter extends CustomPainter {
 
     final domainStart = rows.first[0];
     final domainEnd = rows.last[0];
+    final isUnderFiveReference = domainStart <= 60;
+    final lastCurveIndex = isBmiChart && !isUnderFiveReference ? 6 : 7;
     final domainSpan = domainEnd - domainStart;
     final visibleSpan = math.min(36.0, domainSpan).toDouble();
     var start = domainStart;
@@ -1258,23 +1271,72 @@ class _GrowthPainter extends CustomPainter {
     final visibleRows = rows
         .where((row) => row[0] >= start && row[0] <= end)
         .toList();
-    final values = visibleRows.expand((r) => r.skip(1)).toList();
+    // Height and weight highlight low scores. Include the lower cutoffs,
+    // median, and +1 SD when choosing the scale for these indicators.
+    final values = visibleRows.expand(
+      (row) => row.skip(1).take(isBmiChart ? lastCurveIndex : 5),
+    );
+    final referenceMin = values.reduce(math.min);
+    final referenceMax = values.reduce(math.max);
 
-    var minY = values.reduce(math.min);
-    var maxY = values.reduce(math.max);
-
-    if (value != null && value!.isFinite) {
-      minY = math.min(minY, value!);
-      maxY = math.max(maxY, value!);
+    const markerSize = Size(28, 38);
+    final markerScale = math.min(
+      1.0,
+      math.min(
+        plot.width / (2 * markerSize.width),
+        plot.height / (2 * markerSize.height),
+      ),
+    );
+    final markerWidth = markerSize.width * markerScale;
+    final markerHeight = markerSize.height * markerScale;
+    final hasMeasurement =
+        showReferenceLines && age != null && value != null && value!.isFinite;
+    var minX = start;
+    var maxX = end;
+    if (hasMeasurement) {
+      final xInset = (markerWidth / 2 + markerScale) / plot.width;
+      minX = math.min(start, (age! - xInset * end) / (1 - xInset));
+      maxX = math.max(end, (age! - xInset * start) / (1 - xInset));
     }
 
-    final pad = (maxY - minY) * 0.06;
+    final yInset = (markerHeight / 2 + markerScale) / plot.height;
+    int minY;
+    int maxY;
+    int yTickStep;
+    if (isBmiChart) {
+      const bmiSpan = 15;
+      yTickStep = 3;
+      final referenceMidpoint = (referenceMin + referenceMax) / 2;
+      minY = math.max(0, (referenceMidpoint - bmiSpan / 2).floor());
+      if (hasMeasurement) {
+        final markerRoom = bmiSpan * yInset;
+        final lowestStart = (value! + markerRoom - bmiSpan).ceil();
+        final highestStart = (value! - markerRoom).floor();
+        minY = minY.clamp(lowestStart, highestStart).toInt();
+      }
+      maxY = minY + bmiSpan;
+    } else {
+      final referencePad = (referenceMax - referenceMin) * 0.04;
+      var lower = math.max(0.0, referenceMin - referencePad);
+      var upper = referenceMax + referencePad;
+      if (hasMeasurement) {
+        // Extend the scale to fit the exact measurement and its icon.
+        final lowerWithMarker = (value! - yInset * upper) / (1 - yInset);
+        final upperWithMarker = (value! - yInset * lower) / (1 - yInset);
+        lower = math.min(lower, lowerWithMarker);
+        upper = math.max(upper, upperWithMarker);
+      }
 
-    minY = math.max(0, minY - pad);
-    maxY += pad;
+      final step = (upper - lower) / 5;
+      final stepMultiple = step >= 5 ? 5 : 1;
+      yTickStep = math.max(1, (step / stepMultiple).ceil() * stepMultiple);
+      minY = (lower / yTickStep).floor() * yTickStep;
+      maxY = (upper / yTickStep).ceil() * yTickStep;
+    }
+    final ySpan = maxY - minY;
 
     double x(double month) =>
-        plot.left + (month - start) / (end - start) * plot.width;
+        plot.left + (month - minX) / (maxX - minX) * plot.width;
 
     List<double> valuesAtMonth(double month) {
       for (var i = 1; i < rows.length; i++) {
@@ -1293,8 +1355,7 @@ class _GrowthPainter extends CustomPainter {
 
     final visibleEndRow = valuesAtMonth(end);
 
-    double y(double n) =>
-        plot.bottom - (n - minY) / (maxY - minY) * plot.height;
+    double y(double n) => plot.bottom - (n - minY) / ySpan * plot.height;
 
     void label(
       String text,
@@ -1337,8 +1398,8 @@ class _GrowthPainter extends CustomPainter {
           area.lineTo(x(row[0]), y(row[curveIndex]));
         }
         return area
-          ..lineTo(plot.right, plot.bottom)
-          ..lineTo(plot.left, plot.bottom)
+          ..lineTo(x(rows.last[0]), plot.bottom)
+          ..lineTo(x(rows.first[0]), plot.bottom)
           ..close();
       }
 
@@ -1357,7 +1418,6 @@ class _GrowthPainter extends CustomPainter {
             ..close();
         }
 
-        final isUnderFiveReference = rows.first[0] <= 60;
         if (isUnderFiveReference) {
           canvas.drawPath(
             areaAboveCurve(5),
@@ -1399,16 +1459,16 @@ class _GrowthPainter extends CustomPainter {
 
     final grid = Paint()..color = const Color(0xFFE9EEF0);
 
-    for (var i = 0; i <= 4; i++) {
-      final n = minY + (maxY - minY) * i / 4;
-
-      canvas.drawLine(Offset(plot.left, y(n)), Offset(plot.right, y(n)), grid);
-
-      label(
-        n.toStringAsFixed(n < 30 ? 1 : 0),
-        Offset(-6, y(n) - 6),
-        bold: true,
+    for (var tick = minY; tick <= maxY; tick += yTickStep) {
+      if (tick < 0) continue;
+      final tickY = y(tick.toDouble());
+      canvas.drawLine(
+        Offset(plot.left, tickY),
+        Offset(plot.right, tickY),
+        grid,
       );
+
+      label(tick.toString(), Offset(-6, tickY - 6), bold: true);
     }
 
     final xTicks = <double>[start];
@@ -1448,7 +1508,7 @@ class _GrowthPainter extends CustomPainter {
     canvas.clipRect(plot);
 
     if (showReferenceLines) {
-      for (var i = 1; i <= 7; i++) {
+      for (var i = 1; i <= lastCurveIndex; i++) {
         final path = Path();
 
         for (var n = 0; n < rows.length; n++) {
@@ -1462,7 +1522,6 @@ class _GrowthPainter extends CustomPainter {
         }
 
         final isMedian = i == 4;
-        final isUnderFiveReference = rows.first[0] <= 60;
         final bmiAtRiskCutoff = 5;
         final bmiOverweightCutoff = isUnderFiveReference ? 6 : 5;
         final bmiObesityCutoff = isUnderFiveReference ? 7 : 6;
@@ -1502,29 +1561,32 @@ class _GrowthPainter extends CustomPainter {
       }
 
       if (isHeightChart || isWeightChart || isBmiChart) {
-        label(
-          isBmiChart
-              ? 'Zon kurus'
-              : isHeightChart
-              ? 'Kawasan bantut'
-              : 'Kawasan kurang berat',
-          Offset(
-            plot.left +
-                plot.width *
-                    (isBmiChart
-                        ? 0.08
-                        : isHeightChart
-                        ? 0.58
-                        : 0.23),
-            plot.bottom - 16,
-          ),
-          prominent: true,
-          color: const Color(0xFF8B6500),
-        );
-        if (isBmiChart) {
+        final lowLabelFraction = isBmiChart
+            ? 0.08
+            : (isHeightChart ? 0.58 : 0.23);
+        final lowLabelMonth = minX + (maxX - minX) * lowLabelFraction;
+        final lowLabelY = plot.bottom - 16;
+        if (y(valuesAtMonth(lowLabelMonth)[2]) <= lowLabelY) {
+          label(
+            isBmiChart
+                ? 'Zon ${_bmiThinnessLabels(isUnderFiveReference).thinness.toLowerCase()}'
+                : isHeightChart
+                ? 'Kawasan bantut'
+                : 'Kawasan kurang berat',
+            Offset(plot.left + plot.width * lowLabelFraction, lowLabelY),
+            prominent: true,
+            color: const Color(0xFF8B6500),
+          );
+        }
+        const highLabelFraction = 0.52;
+        final highLabelMonth = minX + (maxX - minX) * highLabelFraction;
+        final overweightIndex = isUnderFiveReference ? 6 : 5;
+        if (isBmiChart &&
+            y(valuesAtMonth(highLabelMonth)[overweightIndex]) >=
+                plot.top + 24) {
           label(
             'Zon berat berlebihan',
-            Offset(plot.left + plot.width * 0.52, plot.top + 8),
+            Offset(plot.left + plot.width * highLabelFraction, plot.top + 8),
             prominent: true,
             color: const Color(0xFF8B6500),
             fontSize: 10,
@@ -1533,32 +1595,30 @@ class _GrowthPainter extends CustomPainter {
       }
     }
 
-    if (showReferenceLines && age != null && value != null && value!.isFinite) {
-      final sprite = childSprite;
-      if (sprite != null) {
-        final markerRect = Rect.fromCenter(
+    final sprite = childSprite;
+    if (hasMeasurement && sprite != null) {
+      canvas.drawImageRect(
+        sprite,
+        _childSourceRect(sprite, isBoy: isBoy),
+        Rect.fromCenter(
           center: Offset(x(age!.toDouble()), y(value!)),
-          width: 28,
-          height: 38,
-        );
-        canvas.drawImageRect(
-          sprite,
-          _childSourceRect(sprite, isBoy: isBoy),
-          markerRect,
-          Paint()..filterQuality = FilterQuality.high,
-        );
-      }
+          width: markerWidth,
+          height: markerHeight,
+        ),
+        Paint()..filterQuality = FilterQuality.high,
+      );
     }
 
     canvas.restore();
 
     if ((isHeightChart || isWeightChart || isBmiChart) && showReferenceLines) {
-      for (var i = 1; i <= 7; i++) {
+      for (var i = 1; i <= lastCurveIndex; i++) {
+        final endValue = visibleEndRow[i];
+        if (endValue < minY || endValue > maxY) continue;
         final zScore = i - 4;
         final zLabel = zScore > 0 ? '+$zScore SD' : '$zScore SD';
         final isMedian = i == 4;
         final isMinusTwoCutoff = i == 2;
-        final isUnderFiveReference = rows.first[0] <= 60;
         final bmiAtRiskCutoff = 5;
         final bmiOverweightCutoff = isUnderFiveReference ? 6 : 5;
         final bmiObesityCutoff = isUnderFiveReference ? 7 : 6;
@@ -1577,7 +1637,7 @@ class _GrowthPainter extends CustomPainter {
             : const Color(0xFF59666B);
         label(
           zLabel,
-          Offset(plot.right + 4, y(visibleEndRow[i]) - 6),
+          Offset(plot.right + 4, y(endValue) - 6),
           prominent: true,
           color: isMedian ? const Color(0xFF247A55) : color,
         );
@@ -1678,6 +1738,7 @@ class _MeasurementSummary extends StatelessWidget {
         isBmi && hasZScore && zScore! > (ageMonths <= 60 ? 3 : 2);
     final bmiThinness = isBmi && hasZScore && zScore! < -2;
     final bmiSevereThinness = isBmi && hasZScore && zScore! < -3;
+    final thinnessLabels = _bmiThinnessLabels(ageMonths <= 60);
     final severe = isBmi
         ? bmiSevereThinness || bmiObesity
         : hasZScore && zScore! < -3;
@@ -1686,9 +1747,9 @@ class _MeasurementSummary extends StatelessWidget {
         : hasZScore && zScore! < -2;
     final status = isBmi
         ? bmiSevereThinness
-              ? 'Terlalu kurus'
+              ? thinnessLabels.severeThinness
               : bmiThinness
-              ? 'Kurus'
+              ? thinnessLabels.thinness
               : bmiObesity
               ? 'Obesiti'
               : bmiOverweight
@@ -2000,14 +2061,14 @@ class _MeasurementSummary extends StatelessWidget {
                 verticalPadding: 7,
               ),
               _hazRangeRow(
-                'Kurus',
+                thinnessLabels.thinness,
                 'Skor -3 hingga kurang daripada -2',
                 const Color(0xFFFFF2BF),
                 bold: bmiThinness && !bmiSevereThinness,
                 verticalPadding: 7,
               ),
               _hazRangeRow(
-                'Terlalu kurus',
+                thinnessLabels.severeThinness,
                 'Skor kurang daripada -3',
                 const Color(0xFFFFE1E5),
                 bold: bmiSevereThinness,
@@ -2432,19 +2493,23 @@ class _MonthlyGrowthPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(plot);
     final isUnderFive = end <= 60;
-    if (isBmiForAge) {
-      Path areaBelowCurve(int curveIndex) {
-        final path = Path()
-          ..moveTo(x(start), y(valuesAtMonth(start)[curveIndex]));
-        for (var month = start + 1; month <= end; month += 1) {
-          path.lineTo(x(month), y(valuesAtMonth(month)[curveIndex]));
-        }
-        return path
-          ..lineTo(x(end), plot.bottom)
-          ..lineTo(x(start), plot.bottom)
-          ..close();
+    final lastCurveIndex = isBmiForAge && !isUnderFive ? 6 : 7;
+    Path areaBelowCurve(int curveIndex) {
+      final path = Path()
+        ..moveTo(x(start), y(valuesAtMonth(start)[curveIndex]));
+      for (var month = start + 1; month <= end; month += 1) {
+        path.lineTo(x(month), y(valuesAtMonth(month)[curveIndex]));
       }
+      return path
+        ..lineTo(x(end), plot.bottom)
+        ..lineTo(x(start), plot.bottom)
+        ..close();
+    }
 
+    canvas
+      ..drawPath(areaBelowCurve(2), Paint()..color = const Color(0x55FFDA5C))
+      ..drawPath(areaBelowCurve(1), Paint()..color = const Color(0x66F28B9A));
+    if (isBmiForAge) {
       Path areaAboveCurve(int curveIndex) {
         final path = Path()
           ..moveTo(x(start), y(valuesAtMonth(start)[curveIndex]));
@@ -2457,9 +2522,6 @@ class _MonthlyGrowthPainter extends CustomPainter {
           ..close();
       }
 
-      canvas
-        ..drawPath(areaBelowCurve(2), Paint()..color = const Color(0x55FFDA5C))
-        ..drawPath(areaBelowCurve(1), Paint()..color = const Color(0x66F28B9A));
       if (isUnderFive) {
         canvas.drawPath(
           areaAboveCurve(5),
@@ -2476,7 +2538,7 @@ class _MonthlyGrowthPainter extends CustomPainter {
           Paint()..color = const Color(0x66F28B9A),
         );
     }
-    for (var index = 1; index <= 7; index++) {
+    for (var index = 1; index <= lastCurveIndex; index++) {
       final path = Path();
       var isFirst = true;
       for (var month = start; month <= end; month += 1) {
@@ -2490,15 +2552,16 @@ class _MonthlyGrowthPainter extends CustomPainter {
         }
       }
       final isMedian = index == 4;
-      final isBmiSevereCutoff = isBmiForAge && index == (isUnderFive ? 7 : 6);
-      final isBmiOverweightCutoff =
-          isBmiForAge && index == (isUnderFive ? 6 : 5);
+      final isSevereCutoff =
+          index == 1 || (isBmiForAge && index == (isUnderFive ? 7 : 6));
+      final isWarningCutoff =
+          index == 2 || (isBmiForAge && index == (isUnderFive ? 6 : 5));
       final isBmiAtRiskCutoff = isBmiForAge && isUnderFive && index == 5;
       final curveColor = isMedian
           ? const Color(0xFF32966A)
-          : isBmiForAge && (index == 1 || isBmiSevereCutoff)
+          : isSevereCutoff
           ? const Color(0xFFE77886)
-          : isBmiForAge && (index == 2 || isBmiOverweightCutoff)
+          : isWarningCutoff
           ? const Color(0xFFE2AC19)
           : isBmiAtRiskCutoff
           ? const Color(0xFFE6C34F)
@@ -2509,13 +2572,7 @@ class _MonthlyGrowthPainter extends CustomPainter {
           ..color = curveColor
           ..style = PaintingStyle.stroke
           ..strokeWidth =
-              isMedian ||
-                  (isBmiForAge &&
-                      (index == 1 ||
-                          index == 2 ||
-                          isBmiSevereCutoff ||
-                          isBmiOverweightCutoff ||
-                          isBmiAtRiskCutoff))
+              isMedian || isSevereCutoff || isWarningCutoff || isBmiAtRiskCutoff
               ? 2.2
               : 1.2,
       );
@@ -2558,7 +2615,7 @@ class _MonthlyGrowthPainter extends CustomPainter {
       '+2 SD',
       '+3 SD',
     ];
-    for (var index = 1; index <= 7; index++) {
+    for (var index = 1; index <= lastCurveIndex; index++) {
       final isBmiSevereCutoff = isBmiForAge && index == (isUnderFive ? 7 : 6);
       final isBmiCutoff =
           isBmiForAge &&
