@@ -954,7 +954,11 @@ class MeasurementHistory extends StatelessWidget {
               color: const WidgetStatePropertyAll(Colors.white),
               cells: [
                 DataCell(
-                  Text(_formatMeasurementDate(record['date'] as String)),
+                  Text(
+                    formatMeasurementDate(
+                      DateTime.parse(record['date'] as String),
+                    ),
+                  ),
                 ),
                 DataCell(Center(child: Text(age?.toString() ?? '-'))),
                 DataCell(
@@ -1808,7 +1812,7 @@ class _MeasurementSummary extends StatelessWidget {
                 ),
               ),
               Text(
-                _formatMeasurementDate(measurementDate),
+                formatMeasurementDate(DateTime.parse(measurementDate)),
                 style: const TextStyle(fontSize: 12, color: Color(0xFF7A8088)),
               ),
               IconButton(
@@ -2145,8 +2149,7 @@ class _MeasurementSummary extends StatelessWidget {
       : const Color(0xFFE77886);
 }
 
-String _formatMeasurementDate(String date) {
-  final parsed = DateTime.parse(date);
+String formatMeasurementDate(DateTime date, {bool padDay = true}) {
   const months = [
     'Jan',
     'Feb',
@@ -2161,8 +2164,8 @@ String _formatMeasurementDate(String date) {
     'Nov',
     'Dis',
   ];
-  final day = parsed.day.toString().padLeft(2, '0');
-  return '$day ${months[parsed.month - 1]} ${parsed.year}';
+  final day = date.day.toString().padLeft(padDay ? 2 : 1, '0');
+  return '$day ${months[date.month - 1]} ${date.year}';
 }
 
 class MonthlyProgress extends StatelessWidget {
