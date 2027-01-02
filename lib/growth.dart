@@ -483,256 +483,288 @@ class _GrowthPageState extends State<GrowthPage> {
                           ],
                         ),
                       )
-                    : ListView(
+                    : CustomScrollView(
                         controller: scrollController,
-                        // Let the monthly chart scroll past the floating chat button.
-                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
-                        children: [
-                          if (children.isEmpty) ...[
-                            const Text(
-                              'Tambah anak di halaman Utama untuk bermula.',
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                        slivers: [
+                          SliverPadding(
+                            // Let the monthly chart scroll past the floating chat button.
+                            padding: EdgeInsets.fromLTRB(
+                              14,
+                              14,
+                              14,
+                              child == null ? 0 : 80,
                             ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: null,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Tambah ukuran'),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(48),
-                                ),
-                              ),
-                            ),
-                          ] else
-                            Row(
+                            sliver: SliverList.list(
                               children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        PopupMenuButton<String>(
-                                          position: PopupMenuPosition.under,
-                                          tooltip: 'Pilih Anak',
-                                          constraints: BoxConstraints(
-                                            minWidth: constraints.maxWidth,
-                                            maxWidth: constraints.maxWidth,
-                                            maxHeight: 240,
-                                          ),
-                                          itemBuilder: (context) => [
-                                            for (final option in children)
-                                              CheckedPopupMenuItem<String>(
-                                                value: option['id'] as String,
-                                                checked:
-                                                    option['id'] == selectedId,
-                                                child: Text(
-                                                  option['name'] as String,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 3,
+                                      child: LayoutBuilder(
+                                        builder: (context, constraints) =>
+                                            PopupMenuButton<String>(
+                                              enabled: children.isNotEmpty,
+                                              position: PopupMenuPosition.under,
+                                              tooltip: 'Pilih Anak',
+                                              constraints: BoxConstraints(
+                                                minWidth: constraints.maxWidth,
+                                                maxWidth: constraints.maxWidth,
+                                                maxHeight: 240,
                                               ),
-                                          ],
-                                          onSelected: (id) {
-                                            setState(() {
-                                              selectedId = id;
-                                              selectedMeasurementId = null;
-                                              records = [];
-                                            });
-                                            widget.onChildSelected?.call(id);
-                                            load();
-                                          },
-                                          child: InputDecorator(
-                                            isEmpty: child == null,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Pilih Anak',
-                                              labelStyle: TextStyle(
-                                                fontSize: 14,
-                                              ),
-                                              contentPadding:
-                                                  EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 14,
+                                              itemBuilder: (context) => [
+                                                for (final option in children)
+                                                  CheckedPopupMenuItem<String>(
+                                                    value:
+                                                        option['id'] as String,
+                                                    checked:
+                                                        option['id'] ==
+                                                        selectedId,
+                                                    child: Text(
+                                                      option['name'] as String,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
                                                   ),
-                                              border: OutlineInputBorder(),
-                                              isDense: true,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    child?['name'] as String? ??
-                                                        '',
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                                const Icon(
-                                                  Icons.arrow_drop_down,
-                                                  size: 18,
-                                                ),
                                               ],
+                                              onSelected: (id) {
+                                                setState(() {
+                                                  selectedId = id;
+                                                  selectedMeasurementId = null;
+                                                  records = [];
+                                                });
+                                                widget.onChildSelected?.call(
+                                                  id,
+                                                );
+                                                load();
+                                              },
+                                              child: children.isEmpty
+                                                  ? const _EmptyChildPicker()
+                                                  : InputDecorator(
+                                                      isEmpty: child == null,
+                                                      decoration: const InputDecoration(
+                                                        labelText: 'Pilih Anak',
+                                                        labelStyle: TextStyle(
+                                                          fontSize: 14,
+                                                        ),
+                                                        contentPadding:
+                                                            EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 14,
+                                                            ),
+                                                        border:
+                                                            OutlineInputBorder(),
+                                                        isDense: true,
+                                                      ),
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Text(
+                                                              child?['name']
+                                                                      as String? ??
+                                                                  '',
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            ),
+                                                          ),
+                                                          const Icon(
+                                                            Icons
+                                                                .arrow_drop_down,
+                                                            size: 18,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
                                             ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 5,
+                                      child: SizedBox(
+                                        height: 48,
+                                        child: FilledButton.icon(
+                                          onPressed: child == null
+                                              ? null
+                                              : addMeasurement,
+                                          icon: const Icon(Icons.add),
+                                          label: const Text('Tambah ukuran'),
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor: growthGreen,
+                                            foregroundColor: Colors.white,
+                                            disabledBackgroundColor:
+                                                const Color(0xFFDDE0E5),
+                                            disabledForegroundColor:
+                                                const Color(0xFF626870),
                                           ),
                                         ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  flex: 5,
-                                  child: SizedBox(
-                                    height: 48,
-                                    child: FilledButton.icon(
-                                      onPressed: child == null
-                                          ? null
-                                          : addMeasurement,
-                                      icon: const Icon(Icons.add),
-                                      label: const Text('Tambah ukuran'),
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: growthGreen,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                          const SizedBox(height: 14),
-
-                          Scrollbar(
-                            controller: indicatorScrollController,
-                            thumbVisibility: true,
-                            trackVisibility: true,
-                            interactive: true,
-                            thickness: 4,
-                            radius: const Radius.circular(4),
-                            scrollbarOrientation: ScrollbarOrientation.bottom,
-                            child: SingleChildScrollView(
-                              controller: indicatorScrollController,
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                children: List.generate(
-                                  labels.length,
-                                  (i) => Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ChoiceChip(
-                                      label: Text(labels[i]),
-                                      selected: indicator == i,
-                                      selectedColor: green,
-                                      backgroundColor: const Color(0xFFEDEFF4),
-                                      labelStyle: TextStyle(
-                                        color: indicator == i
-                                            ? Colors.white
-                                            : Colors.black87,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      onSelected: (_) =>
-                                          setState(() => indicator = i),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          GrowthReferenceChart(
-                            child: child,
-                            reference: widget.heightReference,
-                            indicator: ['height', 'weight', 'bmi'][indicator],
-                            onEditMeasurement: editMeasurement,
-                            isLatestMeasurement:
-                                records.isNotEmpty &&
-                                records.first['id'] == selectedMeasurementId,
-                            record: records
-                                .where((r) => r['id'] == selectedMeasurementId)
-                                .firstOrNull,
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          Card(
-                            margin: EdgeInsets.zero,
-                            color: Colors.white,
-                            elevation: 0,
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: const BorderSide(color: Color(0xFFE5E8EF)),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Text(
-                                    'Sejarah ukuran',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  if (records.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    const Text(
-                                      'Pilih rekod untuk melihat kedudukannya pada carta.',
-                                      style: TextStyle(
-                                        color: Colors.black54,
-                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
-                                  const SizedBox(height: 10),
-                                  if (child == null)
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 16,
-                                      ),
-                                      child: Text(
-                                        'Pilih atau tambah anak dahulu.',
-                                      ),
-                                    )
-                                  else
-                                    MeasurementHistory(
-                                      child: child,
-                                      records: records,
-                                      indicator: [
-                                        'height',
-                                        'weight',
-                                        'bmi',
-                                      ][indicator],
-                                      reference: widget.heightReference,
-                                      selectedId: selectedMeasurementId,
-                                      onSelected: (id) {
-                                        setState(() {
-                                          selectedMeasurementId = id;
-                                        });
-                                        scrollController.animateTo(
-                                          0,
-                                          duration: const Duration(
-                                            milliseconds: 300,
+                                ),
+
+                                const SizedBox(height: 14),
+
+                                Scrollbar(
+                                  controller: indicatorScrollController,
+                                  thumbVisibility: true,
+                                  trackVisibility: true,
+                                  interactive: true,
+                                  thickness: 4,
+                                  radius: const Radius.circular(4),
+                                  scrollbarOrientation:
+                                      ScrollbarOrientation.bottom,
+                                  child: SingleChildScrollView(
+                                    controller: indicatorScrollController,
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: List.generate(
+                                        labels.length,
+                                        (i) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 6,
                                           ),
-                                          curve: Curves.easeOut,
-                                        );
-                                      },
+                                          child: ChoiceChip(
+                                            label: Text(labels[i]),
+                                            selected: indicator == i,
+                                            selectedColor: green,
+                                            backgroundColor: const Color(
+                                              0xFFEDEFF4,
+                                            ),
+                                            labelStyle: TextStyle(
+                                              color: indicator == i
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            onSelected: (_) =>
+                                                setState(() => indicator = i),
+                                          ),
+                                        ),
+                                      ),
                                     ),
+                                  ),
+                                ),
+
+                                if (child != null) ...[
+                                  const SizedBox(height: 12),
+
+                                  GrowthReferenceChart(
+                                    child: child,
+                                    reference: widget.heightReference,
+                                    indicator: [
+                                      'height',
+                                      'weight',
+                                      'bmi',
+                                    ][indicator],
+                                    onEditMeasurement: editMeasurement,
+                                    isLatestMeasurement:
+                                        records.isNotEmpty &&
+                                        records.first['id'] ==
+                                            selectedMeasurementId,
+                                    record: records
+                                        .where(
+                                          (r) =>
+                                              r['id'] == selectedMeasurementId,
+                                        )
+                                        .firstOrNull,
+                                  ),
+
+                                  const SizedBox(height: 16),
+
+                                  Card(
+                                    margin: EdgeInsets.zero,
+                                    color: Colors.white,
+                                    elevation: 0,
+                                    clipBehavior: Clip.antiAlias,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      side: const BorderSide(
+                                        color: Color(0xFFE5E8EF),
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          const Text(
+                                            'Sejarah ukuran',
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          if (records.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            const Text(
+                                              'Pilih rekod untuk melihat kedudukannya pada carta.',
+                                              style: TextStyle(
+                                                color: Colors.black54,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 10),
+                                          MeasurementHistory(
+                                            child: child,
+                                            records: records,
+                                            indicator: [
+                                              'height',
+                                              'weight',
+                                              'bmi',
+                                            ][indicator],
+                                            reference: widget.heightReference,
+                                            selectedId: selectedMeasurementId,
+                                            onSelected: (id) {
+                                              setState(() {
+                                                selectedMeasurementId = id;
+                                              });
+                                              scrollController.animateTo(
+                                                0,
+                                                duration: const Duration(
+                                                  milliseconds: 300,
+                                                ),
+                                                curve: Curves.easeOut,
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 18),
+
+                                  MonthlyProgress(
+                                    child: child,
+                                    records: records,
+                                    reference: widget.heightReference,
+                                    isWeightForAge: indicator == 1,
+                                    isBmiForAge: indicator == 2,
+                                  ),
                                 ],
-                              ),
+                              ],
                             ),
                           ),
-
-                          const SizedBox(height: 18),
-
-                          if (child != null)
-                            MonthlyProgress(
-                              child: child,
-                              records: records,
-                              reference: widget.heightReference,
-                              isWeightForAge: indicator == 1,
-                              isBmiForAge: indicator == 2,
+                          if (child == null)
+                            const SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Center(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 16,
+                                  ),
+                                  child: Text(
+                                    'Tambah profil anak di tab Utama untuk melihat carta pertumbuhan dan rekod ukuran.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Color(0xFF40586E)),
+                                  ),
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -740,6 +772,33 @@ class _GrowthPageState extends State<GrowthPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _EmptyChildPicker extends StatelessWidget {
+  const _EmptyChildPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDEFF4),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Pilih anak',
+              style: TextStyle(color: Color(0xFF40586E)),
+            ),
+          ),
+          Icon(Icons.expand_more, size: 16, color: Color(0xFF626870)),
+        ],
       ),
     );
   }
@@ -998,7 +1057,9 @@ class MeasurementHistory extends StatelessWidget {
               cells: [
                 DataCell(
                   Text(
-                    _formatMeasurementDate(record['date'] as String),
+                    formatMeasurementDate(
+                      DateTime.parse(record['date'] as String),
+                    ),
                     style: isSelected
                         ? const TextStyle(fontWeight: FontWeight.w600)
                         : null,
@@ -1929,7 +1990,7 @@ class _MeasurementSummary extends StatelessWidget {
                 ),
               ),
               Text(
-                _formatMeasurementDate(measurementDate),
+                formatMeasurementDate(DateTime.parse(measurementDate)),
                 style: const TextStyle(fontSize: 12, color: Color(0xFF7A8088)),
               ),
               IconButton(
@@ -2266,8 +2327,7 @@ class _MeasurementSummary extends StatelessWidget {
       : const Color(0xFFE77886);
 }
 
-String _formatMeasurementDate(String date) {
-  final parsed = DateTime.parse(date);
+String formatMeasurementDate(DateTime date, {bool padDay = true}) {
   const months = [
     'Jan',
     'Feb',
@@ -2282,8 +2342,8 @@ String _formatMeasurementDate(String date) {
     'Nov',
     'Dis',
   ];
-  final day = parsed.day.toString().padLeft(2, '0');
-  return '$day ${months[parsed.month - 1]} ${parsed.year}';
+  final day = date.day.toString().padLeft(padDay ? 2 : 1, '0');
+  return '$day ${months[date.month - 1]} ${date.year}';
 }
 
 class MonthlyProgress extends StatelessWidget {

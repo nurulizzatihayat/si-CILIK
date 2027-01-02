@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'database.dart';
-import 'growth.dart' show completedAgeMonths, estimateGrowthZScore;
+import 'growth.dart'
+    show completedAgeMonths, estimateGrowthZScore, formatMeasurementDate;
 import 'reminders_page.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -338,9 +339,9 @@ class _HomeScreenState extends State<HomeScreen> {
       debugPrint('Child save failed: $e');
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan maklumat anak: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan maklumat anak: $e')),
+        );
       }
     } finally {
       if (mounted) {
@@ -411,65 +412,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget addChildCard() {
-    return Card(
-      elevation: 1,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: saving ? null : () => openChildDialog(),
-        child: const Padding(
-          padding: EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: Color(0xFFE3F0FD),
-                child: Icon(
-                  Icons.person_add_alt_1,
-                  color: HomeScreen.headerBlue,
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tambah Anak',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      'Tambah anak lain untuk memantau tumbesaran mereka.',
-                      style: TextStyle(color: Colors.black54, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.add_circle_outline, color: HomeScreen.headerBlue),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _bmiText() {
-    final height = (latestMeasurement?['height'] as num?)?.toDouble();
-    final weight = (latestMeasurement?['weight'] as num?)?.toDouble();
-
-    if (height == null || weight == null || height <= 0) return '--';
-
-    final meters = height / 100;
-
-    return (weight / (meters * meters)).toStringAsFixed(1);
-  }
-
   @override
   Widget build(BuildContext context) {
+    final child = selectedChild;
+    final VoidCallback? onAddChild = saving ? null : () => openChildDialog();
+
     return Scaffold(
       backgroundColor: HomeScreen.headerBlue,
       body: SafeArea(
@@ -510,8 +457,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(error!, textAlign: TextAlign.center),
                               const SizedBox(height: 16),
                               ElevatedButton(
-                                onPressed: () =>
-                                    loadChildren(selectId: selectedChild?['id']?.toString()),
+                                onPressed: () => loadChildren(
+                                  selectId: selectedChild?['id']?.toString(),
+                                ),
                                 child: const Text('Cuba Lagi'),
                               ),
                             ],
@@ -521,127 +469,100 @@ class _HomeScreenState extends State<HomeScreen> {
                     : RefreshIndicator(
                         onRefresh: refresh,
                         child: SingleChildScrollView(
-                        // Always scrollable so pull-to-refresh also works
-                        // when the content is shorter than the screen.
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (children.isNotEmpty) ...[
-                              const Text(
-                                'Pilih Anak',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: children.map((c) {
-                                  final selected =
-                                      c['id'] == selectedChild?['id'];
-
-                                  return ChoiceChip(
-                                    label: Text(
-                                      c['name']?.toString() ?? 'Anak',
+                          // Always scrollable so pull-to-refresh also works
+                          // when the content is shorter than the screen.
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      'Pilih anak',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
                                     ),
-                                    selected: selected,
-                                    onSelected: (_) =>
-                                        _selectChild(c['id'].toString()),
-                                  );
-                                }).toList(),
-                              ),
-                              const SizedBox(height: 16),
-                              ProfileCard(
-                                name: selectedChild?['name']?.toString() ?? '',
-                                age: ageText,
-                                gender: genderLabel(selectedChild?['sex']),
-                                onEditPressed: () {
-                                  openChildDialog(existing: selectedChild);
-                                },
-                              ),
-                            ] else ...[
-                              const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(20),
-                                  child: Text(
-                                    'Anda belum menambah anak.',
-                                    style: TextStyle(fontSize: 16),
                                   ),
-                                ),
+                                  TextButton.icon(
+                                    onPressed: onAddChild,
+                                    icon: const Icon(Icons.add, size: 16),
+                                    label: const Text('Tambah anak'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: HomeScreen.headerBlue,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                              if (children.isNotEmpty) ...[
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: children.map((c) {
+                                    final selected =
+                                        c['id'] == selectedChild?['id'];
 
-                            const SizedBox(height: 16),
-                            addChildCard(),
-
-                            if (selectedChild != null) ...[
-                              const SizedBox(height: 24),
-                              IntrinsicHeight(
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: MeasurementTile(
-                                        label: 'Tinggi',
-                                        value:
-                                            latestMeasurement?['height'] == null
-                                            ? '--'
-                                            : '${(latestMeasurement!['height'] as num).toStringAsFixed(1)} cm',
-                                        subtitle: 'Terkini',
+                                    return ChoiceChip(
+                                      label: Text(
+                                        c['name']?.toString() ?? 'Anak',
                                       ),
-                                    ),
-                                    const VerticalDivider(width: 1),
-                                    Expanded(
-                                      child: MeasurementTile(
-                                        label: 'Berat',
-                                        value:
-                                            latestMeasurement?['weight'] == null
-                                            ? '--'
-                                            : '${(latestMeasurement!['weight'] as num).toStringAsFixed(1)} kg',
-                                        subtitle: 'Terkini',
-                                      ),
-                                    ),
-                                    const VerticalDivider(width: 1),
-                                    Expanded(
-                                      child: MeasurementTile(
-                                        label: 'BMI',
-                                        value: _bmiText(),
-                                        subtitle: 'Dikira',
-                                      ),
-                                    ),
-                                  ],
+                                      selected: selected,
+                                      onSelected: (_) =>
+                                          _selectChild(c['id'].toString()),
+                                    );
+                                  }).toList(),
                                 ),
-                              ),
+                              ] else ...[
+                                const Text(
+                                  'Belum ada profil anak',
+                                  style: TextStyle(color: Colors.black54),
+                                ),
+                              ],
+
+                              const SizedBox(height: 16),
+                              if (child == null)
+                                ProfileCard.empty(onAddPressed: onAddChild)
+                              else
+                                ProfileCard(
+                                  name: child['name']?.toString() ?? '',
+                                  age: ageText,
+                                  gender: genderLabel(child['sex']),
+                                  measurement: latestMeasurement,
+                                  onEditPressed: () =>
+                                      openChildDialog(existing: child),
+                                ),
                               const SizedBox(height: 24),
                               const Text(
-                                'Status Tumbesaran (Tinggi Mengikut Umur)',
+                                'Status pertumbuhan',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              if (haz != null)
-                                GrowthStatusCard(
-                                  title: growthStatus.title,
-                                  zScoreText:
-                                      'Skor-Z Tinggi Mengikut Umur (HAZ): ${haz!.toStringAsFixed(2)}',
-                                  rangeText: growthStatus.rangeText,
-                                  color: growthStatus.color,
-                                )
-                              else
-                                const Text(
-                                  'Status tumbesaran tidak tersedia. Sila semak tarikh lahir, ukuran dan data tumbesaran WHO.',
-                                  style: TextStyle(color: Colors.black54),
+                              if (latestMeasurement == null)
+                                const _EmptyGrowthStatusCard()
+                              else ...[
+                                if (haz != null)
+                                  GrowthStatusCard(
+                                    title: growthStatus.title,
+                                    description: growthStatus.description,
+                                    haz: haz!,
+                                    color: growthStatus.color,
+                                  )
+                                else
+                                  const Text(
+                                    'Status pertumbuhan tidak tersedia. Sila semak tarikh lahir, ukuran dan data pertumbuhan WHO.',
+                                    style: TextStyle(color: Colors.black54),
+                                  ),
+                                const SizedBox(height: 12),
+                                const RecommendedActionCard(
+                                  message: 'Sediakan makanan berkhasiat dan pantau tumbesaran secara berkala. Dapatkan nasihat profesional kesihatan untuk penilaian lanjut.',
                                 ),
-                              const SizedBox(height: 12),
-                              const RecommendedActionCard(
-                                message:
-                                    'Sediakan makanan berkhasiat dan pantau tumbesaran secara berkala. Dapatkan nasihat profesional kesihatan untuk penilaian lanjut.',
-                              ),
+                              ],
                               const SizedBox(height: 20),
                               const HomeCarousel(
                                 images: [
@@ -651,52 +572,53 @@ class _HomeScreenState extends State<HomeScreen> {
                                   'assets/carousel/Keperluan Aktiviti Fizikal.png',
                                 ],
                               ),
-                              const SizedBox(height: 20),
-                              GridView.count(
-                                crossAxisCount: 2,
-                                childAspectRatio: 1.6,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                children: [
-                                  QuickActionButton(
-                                    label: 'Grafik Pertumbuhan',
-                                    icon: Icons.bar_chart,
-                                    color: const Color(0xFF1E88E5),
-                                    onTap: () => widget.onNavigate(1),
-                                  ),
-                                  QuickActionButton(
-                                    label: 'Pelan Nutrisi',
-                                    icon: Icons.restaurant,
-                                    color: const Color(0xFF2EA862),
-                                    onTap: () => widget.onNavigate(2),
-                                  ),
-                                  QuickActionButton(
-                                    label: 'Resipi Sihat',
-                                    icon: Icons.menu_book,
-                                    color: const Color(0xFF7E57C2),
-                                    onTap: () => widget.onNavigate(3),
-                                  ),
-                                  QuickActionButton(
-                                    label: 'Tetapan',
-                                    icon: Icons.settings,
-                                    color: const Color(0xFF607D8B),
-                                    onTap: () => widget.onNavigate(4),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            if (saving)
-                              const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
+                              if (child != null) ...[
+                                const SizedBox(height: 20),
+                                GridView.count(
+                                  crossAxisCount: 2,
+                                  childAspectRatio: 1.6,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  children: [
+                                    QuickActionButton(
+                                      label: 'Progres Pertumbuhan',
+                                      icon: Icons.bar_chart,
+                                      color: const Color(0xFF1E88E5),
+                                      onTap: () => widget.onNavigate(1),
+                                    ),
+                                    QuickActionButton(
+                                      label: 'Pelan Nutrisi',
+                                      icon: Icons.restaurant,
+                                      color: const Color(0xFF2EA862),
+                                      onTap: () => widget.onNavigate(2),
+                                    ),
+                                    QuickActionButton(
+                                      label: 'Resipi Sihat',
+                                      icon: Icons.menu_book,
+                                      color: const Color(0xFF7E57C2),
+                                      onTap: () => widget.onNavigate(3),
+                                    ),
+                                    QuickActionButton(
+                                      label: 'Tetapan',
+                                      icon: Icons.settings,
+                                      color: const Color(0xFF607D8B),
+                                      onTap: () => widget.onNavigate(4),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                          ],
+                              ],
+                              if (saving)
+                                const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
                       ),
               ),
             ),
@@ -729,22 +651,13 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'siCILIK',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Aplikasi untuk melihat progres anak anda!',
-                  style: TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ],
+            child: Text(
+              'siCILIK',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           Badge(
@@ -768,41 +681,41 @@ class _Header extends StatelessWidget {
 
 enum GrowthStatus {
   normal(
-    'Tumbesaran Normal',
-    'Dalam julat normal (HAZ ≥ -2 SD)',
+    'Tidak bantut',
+    'Ketinggian anak tidak berada dalam julat bantut.',
     Color(0xFF2E9E5B),
   ),
   stunting(
-    'Bantut Dikesan',
-    'Bawah -2 SD (julat bantut)',
+    'Bantut',
+    'Ketinggian anak di bawah julat rujukan umur.',
     Color(0xFFD32F2F),
   ),
   severeStunting(
-    'Bantut Teruk Dikesan',
-    'Bawah -3 SD (julat bantut teruk)',
+    'Bantut teruk',
+    'Ketinggian anak jauh di bawah julat rujukan umur.',
     Color(0xFFB71C1C),
   );
 
   final String title;
-  final String rangeText;
+  final String description;
   final Color color;
 
-  const GrowthStatus(this.title, this.rangeText, this.color);
+  const GrowthStatus(this.title, this.description, this.color);
 }
 
 // Growth status card
 
 class GrowthStatusCard extends StatelessWidget {
   final String title;
-  final String zScoreText;
-  final String rangeText;
+  final String description;
+  final double haz;
   final Color color;
 
   const GrowthStatusCard({
     super.key,
     required this.title,
-    required this.zScoreText,
-    required this.rangeText,
+    required this.description,
+    required this.haz,
     required this.color,
   });
 
@@ -834,15 +747,73 @@ class GrowthStatusCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  zScoreText,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'Skor HAZ ',
+                      children: [
+                        TextSpan(
+                          text: haz.toStringAsFixed(2),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    style: TextStyle(color: color, fontSize: 12),
+                  ),
                 ),
-                Text(rangeText),
+                const SizedBox(height: 4),
+                Text(description),
               ],
             ),
           ),
           Icon(Icons.info, size: 20, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyGrowthStatusCard extends StatelessWidget {
+  const _EmptyGrowthStatusCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F6FA),
+        border: Border.all(color: const Color(0xFFD6E0E9)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.show_chart, size: 20, color: Colors.black54),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Belum ada rekod',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Status pertumbuhan akan dipaparkan selepas ukuran pertama direkodkan.',
+            style: TextStyle(color: Color(0xFF40586E)),
+          ),
         ],
       ),
     );
@@ -867,41 +838,56 @@ class MeasurementTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(color: Colors.black54, fontSize: 14),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        if (badgeColor != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: badgeColor!.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              subtitle,
-              style: TextStyle(
-                color: badgeColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          )
-        else
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F8FC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE3EBF5)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Text(
-            subtitle,
-            style: const TextStyle(color: Colors.black45, fontSize: 13),
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          if (badgeColor != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                color: badgeColor!.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                subtitle,
+                style: TextStyle(
+                  color: badgeColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          else
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -925,35 +911,62 @@ class QuickActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: const Color(0xFFE3F0FD),
       elevation: 1,
       borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final artworkSize = (constraints.maxHeight * 0.82)
+                .clamp(0.0, 90.0)
+                .toDouble();
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned(
+                  right: -artworkSize * 0.14,
+                  bottom: -artworkSize * 0.17,
+                  child: IgnorePointer(
+                    child: Transform.rotate(
+                      angle: 0.18,
+                      child: Container(
+                        width: artworkSize,
+                        height: artworkSize,
+                        alignment: const Alignment(-0.15, -0.15),
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(
+                          icon,
+                          color: Colors.white,
+                          size: artworkSize * 0.53,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 26),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: const TextStyle(fontSize: 13),
-              ),
-            ],
-          ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      height: 1.15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1008,61 +1021,236 @@ class RecommendedActionCard extends StatelessWidget {
 // Profile card
 
 class ProfileCard extends StatelessWidget {
-  final String name;
+  static const _accentColor = Color(0xFF155A9C);
+  static const _accentBackground = Color(0xFFE3F0FD);
+
+  final String? name;
   final String age;
   final String gender;
+  final Map<String, Object?>? measurement;
   final VoidCallback? onEditPressed;
+  final VoidCallback? onAddPressed;
 
   const ProfileCard({
     super.key,
-    required this.name,
+    required String this.name,
     required this.age,
     required this.gender,
+    this.measurement,
     this.onEditPressed,
-  });
+  }) : onAddPressed = null;
+
+  const ProfileCard.empty({super.key, required this.onAddPressed})
+    : name = null,
+      age = '',
+      gender = '',
+      measurement = null,
+      onEditPressed = null;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final height = (measurement?['height'] as num?)?.toDouble();
+    final weight = (measurement?['weight'] as num?)?.toDouble();
+    final date = DateTime.tryParse(measurement?['date']?.toString() ?? '');
+    final meters = (height ?? 0) / 100;
+    final bmi = meters > 0 && weight != null
+        ? weight / (meters * meters)
+        : null;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (name case final String childName)
+            _buildProfileHeader(childName)
+          else
+            _buildEmptyProfileHeader(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      const Text(
+                        'Ukuran terakhir',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (date != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _accentBackground,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 14,
+                                color: _accentColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  formatMeasurementDate(date, padDay: false),
+                                  style: const TextStyle(
+                                    color: _accentColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: MeasurementTile(
+                          label: 'Tinggi',
+                          value: height?.toStringAsFixed(1) ?? '—',
+                          subtitle: 'cm',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: MeasurementTile(
+                          label: 'Berat',
+                          value: weight?.toStringAsFixed(1) ?? '—',
+                          subtitle: 'kg',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: MeasurementTile(
+                          label: 'BMI',
+                          value: bmi?.toStringAsFixed(1) ?? '—',
+                          subtitle: 'kg/m²',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyProfileHeader() => Container(
+    color: _accentBackground,
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CircleAvatar(
-          radius: 36,
-          backgroundColor: Color(0xFFD6E6F7),
-          child: Icon(Icons.person, size: 40, color: Color(0xFF1E88E5)),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+        const Row(
+          children: [
+            Icon(Icons.person_outline, color: _accentColor),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Profil anak',
+                style: TextStyle(
+                  color: Color(0xFF173957),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(age, style: const TextStyle(color: Colors.black54)),
-              Text(gender, style: const TextStyle(color: Colors.black54)),
-            ],
-          ),
+            ),
+          ],
         ),
-        TextButton.icon(
-          onPressed: onEditPressed,
-          icon: const Icon(Icons.edit, size: 16),
-          label: const Text('Kemas Kini Profil'),
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF1E88E5),
-            backgroundColor: const Color(0xFFE3F0FD),
+        const SizedBox(height: 8),
+        const Text(
+          'Tambah profil untuk mula memantau pertumbuhan anak.',
+          style: TextStyle(color: Color(0xFF40586E)),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: onAddPressed,
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Tambah anak'),
+          style: FilledButton.styleFrom(
+            backgroundColor: HomeScreen.headerBlue,
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
       ],
-    );
-  }
+    ),
+  );
+
+  Widget _buildProfileHeader(String childName) => Container(
+    color: _accentBackground,
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: Text(
+                childName,
+                style: const TextStyle(
+                  color: Color(0xFF173957),
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onEditPressed,
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('Kemas Kini Profil'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _accentColor,
+                    backgroundColor: const Color(0xFFCFE5FA),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          [age, gender].where((text) => text.isNotEmpty).join(' · '),
+          style: const TextStyle(color: Color(0xFF40586E)),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Add/edit child form. It owns its TextEditingController so the controller
