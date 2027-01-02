@@ -50,6 +50,7 @@ class _GrowthPageState extends State<GrowthPage> {
   int indicator = 0;
 
   final ScrollController scrollController = ScrollController();
+  final ScrollController indicatorScrollController = ScrollController();
 
   bool loading = true;
   String? error;
@@ -65,6 +66,7 @@ class _GrowthPageState extends State<GrowthPage> {
   @override
   void dispose() {
     scrollController.dispose();
+    indicatorScrollController.dispose();
     super.dispose();
   }
 
@@ -462,7 +464,8 @@ class _GrowthPageState extends State<GrowthPage> {
                       )
                     : ListView(
                         controller: scrollController,
-                        padding: const EdgeInsets.all(14),
+                        // Let the monthly chart scroll past the floating chat button.
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
                         children: [
                           if (children.isEmpty) ...[
                             const Text(
@@ -486,50 +489,71 @@ class _GrowthPageState extends State<GrowthPage> {
                               children: [
                                 Expanded(
                                   flex: 3,
-                                  child: DropdownButtonFormField<String>(
-                                    key: ValueKey(selectedId),
-                                    initialValue:
-                                        children.any(
-                                          (c) => c['id'] == selectedId,
-                                        )
-                                        ? selectedId
-                                        : null,
-                                    isExpanded: true,
-                                    iconSize: 18,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Pilih Anak',
-                                      labelStyle: TextStyle(fontSize: 14),
-                                      contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 14,
-                                      ),
-                                      border: OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    items: children
-                                        .map(
-                                          (c) => DropdownMenuItem<String>(
-                                            value: c['id'] as String,
-                                            child: Text(
-                                              c['name'] as String,
-                                              overflow: TextOverflow.ellipsis,
+                                  child: LayoutBuilder(
+                                    builder: (context, constraints) =>
+                                        PopupMenuButton<String>(
+                                          position: PopupMenuPosition.under,
+                                          tooltip: 'Pilih Anak',
+                                          constraints: BoxConstraints(
+                                            minWidth: constraints.maxWidth,
+                                            maxWidth: constraints.maxWidth,
+                                            maxHeight: 240,
+                                          ),
+                                          itemBuilder: (context) => [
+                                            for (final option in children)
+                                              CheckedPopupMenuItem<String>(
+                                                value: option['id'] as String,
+                                                checked:
+                                                    option['id'] == selectedId,
+                                                child: Text(
+                                                  option['name'] as String,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                          ],
+                                          onSelected: (id) {
+                                            setState(() {
+                                              selectedId = id;
+                                              selectedMeasurementId = null;
+                                              records = [];
+                                            });
+                                            widget.onChildSelected?.call(id);
+                                            load();
+                                          },
+                                          child: InputDecorator(
+                                            isEmpty: child == null,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Pilih Anak',
+                                              labelStyle: TextStyle(
+                                                fontSize: 14,
+                                              ),
+                                              contentPadding:
+                                                  EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 14,
+                                                  ),
+                                              border: OutlineInputBorder(),
+                                              isDense: true,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    child?['name'] as String? ??
+                                                        '',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const Icon(
+                                                  Icons.arrow_drop_down,
+                                                  size: 18,
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                        )
-                                        .toList(),
-                                    onChanged: (id) {
-                                      setState(() {
-                                        selectedId = id;
-                                        selectedMeasurementId = null;
-                                        records = [];
-                                      });
-
-                                      if (id != null) {
-                                        widget.onChildSelected?.call(id);
-                                      }
-
-                                      load();
-                                    },
+                                        ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -555,26 +579,37 @@ class _GrowthPageState extends State<GrowthPage> {
 
                           const SizedBox(height: 14),
 
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: List.generate(
-                                labels.length,
-                                (i) => Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text(labels[i]),
-                                    selected: indicator == i,
-                                    selectedColor: green,
-                                    backgroundColor: const Color(0xFFEDEFF4),
-                                    labelStyle: TextStyle(
-                                      color: indicator == i
-                                          ? Colors.white
-                                          : Colors.black87,
-                                      fontWeight: FontWeight.w600,
+                          Scrollbar(
+                            controller: indicatorScrollController,
+                            thumbVisibility: true,
+                            trackVisibility: true,
+                            interactive: true,
+                            thickness: 4,
+                            radius: const Radius.circular(4),
+                            scrollbarOrientation: ScrollbarOrientation.bottom,
+                            child: SingleChildScrollView(
+                              controller: indicatorScrollController,
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: List.generate(
+                                  labels.length,
+                                  (i) => Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      label: Text(labels[i]),
+                                      selected: indicator == i,
+                                      selectedColor: green,
+                                      backgroundColor: const Color(0xFFEDEFF4),
+                                      labelStyle: TextStyle(
+                                        color: indicator == i
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      onSelected: (_) =>
+                                          setState(() => indicator = i),
                                     ),
-                                    onSelected: (_) =>
-                                        setState(() => indicator = i),
                                   ),
                                 ),
                               ),
@@ -712,7 +747,7 @@ class _GrowthHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Row(
         children: [
           const CircleAvatar(
@@ -734,7 +769,7 @@ class _GrowthHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Lihat carta pertumbuhan anak anda dan rekod bulanan.',
+                  'Carta pertumbuhan dan rekod bulanan',
                   style: TextStyle(color: Colors.white, fontSize: 13),
                 ),
               ],
@@ -1159,15 +1194,33 @@ class _GrowthReferenceChartState extends State<GrowthReferenceChart> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      switch (widget.indicator) {
+                        'height' => 'Tinggi (cm)',
+                        'weight' => 'Berat (kg)',
+                        _ => unit,
+                      },
+                      style: const TextStyle(
+                        color: growthGreenDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const _GrowthChartInfoButton(),
+                ],
+              ),
               SizedBox(
-                height: 300,
+                height: 280,
                 width: double.infinity,
                 child: CustomPaint(
                   painter: _GrowthPainter(
                     rows,
                     value == null || !canPlot ? null : measurementAge,
                     value,
-                    unit,
                     childSprite: childSprite,
                     isBoy: isBoy,
                     isHeightChart: widget.indicator == 'height',
@@ -1177,6 +1230,10 @@ class _GrowthReferenceChartState extends State<GrowthReferenceChart> {
                   ),
                 ),
               ),
+              if (record != null) ...[
+                const SizedBox(height: 6),
+                _GrowthChartSource(years: [year]),
+              ],
               const SizedBox(height: 10),
               if (record == null)
                 const Text(
@@ -1213,11 +1270,74 @@ class _GrowthReferenceChartState extends State<GrowthReferenceChart> {
   );
 }
 
+class _GrowthChartInfoButton extends StatelessWidget {
+  const _GrowthChartInfoButton();
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    padding: const EdgeInsets.all(4),
+    icon: const Icon(Icons.info_outline, size: 20, color: growthGreenDark),
+    tooltip: 'Info klasifikasi pertumbuhan',
+    onPressed: () => showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        constraints: const BoxConstraints(maxWidth: 360),
+        insetPadding: const EdgeInsets.all(24),
+        scrollable: true,
+        contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        content: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: Color(0xFFE6F3EB),
+              child: Icon(Icons.info_outline, size: 18, color: growthGreenDark),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Klasifikasi pertumbuhan ditentukan berdasarkan ukuran yang dimasukkan, umur dan jantina anak serta standard rujukan WHO.',
+                style: TextStyle(fontSize: 14, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE6F3EB),
+              foregroundColor: growthGreenDark,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _GrowthChartSource extends StatelessWidget {
+  final Iterable<int> years;
+
+  const _GrowthChartSource({required this.years});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Sumber: WHO Growth Reference (${years.join(', ')}).',
+    style: const TextStyle(fontSize: 11, color: Color(0xFF59666B)),
+  );
+}
+
 class _GrowthPainter extends CustomPainter {
   final List<List<double>> rows;
   final int? age;
   final double? value;
-  final String unit;
   final ui.Image? childSprite;
   final bool isBoy;
   final bool isHeightChart;
@@ -1228,8 +1348,7 @@ class _GrowthPainter extends CustomPainter {
   _GrowthPainter(
     this.rows,
     this.age,
-    this.value,
-    this.unit, {
+    this.value, {
     required this.childSprite,
     required this.isBoy,
     required this.isHeightChart,
@@ -1242,10 +1361,9 @@ class _GrowthPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (rows.length < 2) return;
 
-    // Keep the unit label above the top Y-axis tick on every indicator chart.
     final plot = Rect.fromLTRB(
       20,
-      30,
+      10,
       size.width - (isHeightChart || isWeightChart || isBmiChart ? 38 : 30),
       size.height - 36,
     );
@@ -1643,16 +1761,6 @@ class _GrowthPainter extends CustomPainter {
         );
       }
     }
-
-    label(
-      isHeightChart
-          ? 'Tinggi (cm)'
-          : isWeightChart
-          ? 'Berat (kg)'
-          : unit,
-      const Offset(0, 0),
-      prominent: true,
-    );
 
     label(
       'Umur (bulan)',
@@ -2185,12 +2293,16 @@ class MonthlyProgress extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Padding(
-        padding: EdgeInsets.only(top: 12, bottom: 8),
-        child: Text(
-          'Perkembangan bulanan',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
+      const Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Perkembangan bulanan',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+          _GrowthChartInfoButton(),
+        ],
       ),
       if (records.isEmpty)
         const Card(
@@ -2290,6 +2402,12 @@ class MonthlyProgress extends StatelessWidget {
               points,
               maxAge: isWeightForAge ? 120 : 228,
             );
+            final sourceYears = referenceRows
+                .where(
+                  (row) => row[0] >= ageDomain[0] && row[0] <= ageDomain[1],
+                )
+                .map((row) => row[0] <= 60 ? 2006 : 2007)
+                .toSet();
 
             return Card(
               color: Colors.white,
@@ -2307,20 +2425,29 @@ class MonthlyProgress extends StatelessWidget {
                       constraints.maxWidth,
                       (ageDomain[1] - ageDomain[0]) * 34 + 94,
                     );
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        height: 250,
-                        width: chartWidth,
-                        child: CustomPaint(
-                          painter: _MonthlyGrowthPainter(
-                            referenceRows,
-                            points,
-                            isWeightForAge: isWeightForAge,
-                            isBmiForAge: isBmiForAge,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            height: 250,
+                            width: chartWidth,
+                            child: CustomPaint(
+                              painter: _MonthlyGrowthPainter(
+                                referenceRows,
+                                points,
+                                isWeightForAge: isWeightForAge,
+                                isBmiForAge: isBmiForAge,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        if (points.isNotEmpty && sourceYears.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          _GrowthChartSource(years: sourceYears),
+                        ],
+                      ],
                     );
                   },
                 ),
