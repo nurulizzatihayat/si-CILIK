@@ -9,6 +9,7 @@ import 'package:timezone/data/latest_10y.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'database.dart';
+import 'reminders_page.dart' show ReminderService;
 
 const Color growthGreen = Color(0xFF32966A);
 const Color growthGreenLight = Color(0xFFE5F5EB);
@@ -60,7 +61,7 @@ class _GrowthPageState extends State<GrowthPage> {
   void initState() {
     super.initState();
     selectedId = widget.initialChildId;
-    load();
+    load(syncReminders: widget.visible);
   }
 
   @override
@@ -83,11 +84,11 @@ class _GrowthPageState extends State<GrowthPage> {
       }
 
       loading = true;
-      load();
+      load(syncReminders: widget.visible && !oldWidget.visible);
     }
   }
 
-  Future<void> load() async {
+  Future<void> load({bool syncReminders = false}) async {
     final request = ++loadRequest;
 
     try {
@@ -118,30 +119,21 @@ class _GrowthPageState extends State<GrowthPage> {
         error = null;
       });
 
-      if (widget.visible) {
+      if (syncReminders &&
+          (widget.scheduleReminder != null || GrowthReminders.supported)) {
         for (final child in list) {
           final childId = child['id'] as String;
           final childEntries = childId == id
               ? entries
               : await repo.measurements(widget.ownerId, childId);
-          if (childEntries.isEmpty) continue;
-
-          final name = child['name'] as String;
-          DateTime? firstAddedAt;
-
-          for (final entry in childEntries) {
-            final createdAt = DateTime.tryParse(
-              entry['createdAt']?.toString() ?? '',
+          if (!mounted || request != loadRequest) return;
+          final anchor = ReminderService.measurementAnchor(childEntries);
+          if (anchor != null) {
+            await _scheduleReminder(
+              childId,
+              child['name'] as String,
+              dateText(anchor),
             );
-            if (createdAt != null &&
-                (firstAddedAt == null || createdAt.isBefore(firstAddedAt))) {
-              firstAddedAt = createdAt;
-            }
-          }
-
-          if (firstAddedAt != null) {
-            final anchor = firstAddedAt.toIso8601String();
-            await _scheduleReminder(childId, name, anchor);
           }
         }
       }
@@ -299,11 +291,13 @@ class _GrowthPageState extends State<GrowthPage> {
 
     if (result == true) {
       try {
+        final childId = child['id'] as String;
+        final measurementDate = dateText(date);
         selectedMeasurementId = await repo.addMeasurement(
           widget.ownerId,
-          selectedId!,
+          childId,
           {
-            'date': dateText(date),
+            'date': measurementDate,
             'height': double.parse(height.text),
             'weight': double.parse(weight.text),
             'method': 'unknown',
@@ -311,6 +305,12 @@ class _GrowthPageState extends State<GrowthPage> {
         );
 
         await load();
+        _showMeasurementSaved();
+        await _scheduleReminder(
+          childId,
+          child['name'] as String,
+          measurementDate,
+        );
       } catch (_) {
         showError();
       }
@@ -329,7 +329,7 @@ class _GrowthPageState extends State<GrowthPage> {
     );
     final childId = selectedId;
 
-    final result = await showDialog<bool>(
+    final route = DialogRoute<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Edit ukuran'),
@@ -383,6 +383,8 @@ class _GrowthPageState extends State<GrowthPage> {
         ],
       ),
     );
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
 
     if (result == true && childId != null) {
       try {
@@ -398,6 +400,7 @@ class _GrowthPageState extends State<GrowthPage> {
           },
         );
         await load();
+        _showMeasurementSaved();
       } catch (_) {
         showError();
       }
@@ -405,6 +408,24 @@ class _GrowthPageState extends State<GrowthPage> {
 
     height.dispose();
     weight.dispose();
+  }
+
+  void _showMeasurementSaved() {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+        content: Row(
+          children: [
+            Icon(Icons.check_circle_outline, color: Color(0xFF69D9A4)),
+            SizedBox(width: 10),
+            Expanded(child: Text('Ukuran berjaya disimpan')),
+          ],
+        ),
+      ),
+    );
   }
 
   void showError() {
@@ -647,39 +668,23 @@ class _GrowthPageState extends State<GrowthPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Expanded(
-                                        child: Text(
-                                          'Sejarah ukuran',
-                                          style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      FilledButton.icon(
-                                        onPressed: child == null
-                                            ? null
-                                            : addMeasurement,
-                                        icon: const Icon(Icons.add, size: 18),
-                                        label: const Text('Tambah'),
-                                        style: FilledButton.styleFrom(
-                                          minimumSize: const Size(0, 36),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          backgroundColor: const Color(
-                                            0xFFEAE4FF,
-                                          ),
-                                          foregroundColor: const Color(
-                                            0xFF603DB8,
-                                          ),
-                                          elevation: 0,
-                                        ),
-                                      ),
-                                    ],
+                                  const Text(
+                                    'Sejarah ukuran',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
+                                  if (records.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Pilih rekod untuk melihat kedudukannya pada carta.',
+                                      style: TextStyle(
+                                        color: Colors.black54,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 10),
                                   if (child == null)
                                     const Padding(
@@ -983,13 +988,21 @@ class MeasurementHistory extends StatelessWidget {
                 ? const Color(0xFFFFE59A)
                 : const Color(0xFFD5F2E4);
 
+            final isSelected = record['id'] == selectedId;
             return DataRow(
-              selected: record['id'] == selectedId,
+              selected: isSelected,
               onSelectChanged: (_) => onSelected(record['id'] as String),
-              color: const WidgetStatePropertyAll(Colors.white),
+              color: WidgetStatePropertyAll(
+                isSelected ? const Color(0xFFDCEFE5) : Colors.white,
+              ),
               cells: [
                 DataCell(
-                  Text(_formatMeasurementDate(record['date'] as String)),
+                  Text(
+                    _formatMeasurementDate(record['date'] as String),
+                    style: isSelected
+                        ? const TextStyle(fontWeight: FontWeight.w600)
+                        : null,
+                  ),
                 ),
                 DataCell(Center(child: Text(age?.toString() ?? '-'))),
                 DataCell(
@@ -2809,8 +2822,8 @@ class _MonthlyGrowthPainter extends CustomPainter {
 class GrowthReminders {
   static final _notifications = FlutterLocalNotificationsPlugin();
   static bool _timeZoneInitialized = false;
+  static Future<void> _scheduleQueue = Future.value();
 
-  static const _reminderHour = 9;
   static const _monthsScheduledAhead = 12;
   static const _monthsToCancel = 24;
 
@@ -2836,6 +2849,22 @@ class GrowthReminders {
   }
 
   static Future<bool> schedule({
+    required String childId,
+    required String childName,
+    required String latestDate,
+  }) {
+    final result = _scheduleQueue.then(
+      (_) => _schedule(
+        childId: childId,
+        childName: childName,
+        latestDate: latestDate,
+      ),
+    );
+    _scheduleQueue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  static Future<bool> _schedule({
     required String childId,
     required String childName,
     required String latestDate,
@@ -2866,34 +2895,43 @@ class GrowthReminders {
     final allowed = await android?.requestNotificationsPermission();
     if (allowed == false) return false;
 
-    final anchor = DateTime.tryParse(latestDate)?.toLocal();
+    final anchor = DateTime.tryParse(latestDate);
     if (anchor == null) return false;
 
     final now = tz.TZDateTime.now(tz.local);
-    final firstMonth = now.year * 12 + now.month - 1;
-    final anchorDay = anchor.day;
+    final currentMonth = now.year * 12 + now.month - 1;
+    final nextDate = ReminderService.nextMonthlyReminder(anchor, now: now);
+    final firstMonth = nextDate.year * 12 + nextDate.month - 1;
+    final payload = 'growth:$childId:$latestDate';
+    final pending = {
+      for (final reminder in await _notifications.pendingNotificationRequests())
+        reminder.id: reminder,
+    };
 
-    // Replace this child's existing rolling reminder window.
+    // Remove this child's legacy schedule or reminders for a previous anchor.
     for (var offset = 0; offset < _monthsToCancel; offset++) {
-      final monthIndex = firstMonth + offset;
-      await _notifications.cancel(id: _notificationId(childId, monthIndex));
+      final id = _notificationId(childId, currentMonth + offset);
+      final reminder = pending[id];
+      if (reminder != null && reminder.payload != payload) {
+        await _notifications.cancel(id: id);
+        pending.remove(id);
+      }
     }
 
-    final firstCandidate = _dateInMonth(firstMonth, anchorDay);
-    var startOffset = firstCandidate.isAfter(now) ? 0 : 1;
-
-    for (
-      var offset = startOffset;
-      offset < startOffset + _monthsScheduledAhead;
-      offset++
-    ) {
+    for (var offset = 0; offset < _monthsScheduledAhead; offset++) {
       final monthIndex = firstMonth + offset;
-      final scheduledDate = _dateInMonth(monthIndex, anchorDay);
+      final id = _notificationId(childId, monthIndex);
+      if (pending[id]?.payload == payload) continue;
+      final scheduledDate = tz.TZDateTime.from(
+        ReminderService.reminderInMonth(anchor, monthIndex),
+        tz.local,
+      );
 
       await _notifications.zonedSchedule(
-        id: _notificationId(childId, monthIndex),
+        id: id,
         title: 'Masa ukur pertumbuhan $childName',
         body: 'Catat tinggi dan berat $childName untuk bulan ini.',
+        payload: payload,
         scheduledDate: scheduledDate,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -2910,14 +2948,6 @@ class GrowthReminders {
     }
 
     return true;
-  }
-
-  static tz.TZDateTime _dateInMonth(int monthIndex, int anchorDay) {
-    final year = monthIndex ~/ 12;
-    final month = monthIndex % 12 + 1;
-    final lastDay = DateTime(year, month + 1, 0).day;
-    final day = anchorDay < lastDay ? anchorDay : lastDay;
-    return tz.TZDateTime(tz.local, year, month, day, _reminderHour);
   }
 
   static int _notificationId(String childId, int monthIndex) {

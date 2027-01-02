@@ -34,25 +34,13 @@ class ReminderService {
       if (childId == null) continue;
 
       final measurements = await db.getMeasurements(ownerId, childId);
-      DateTime? firstAddedAt;
-
-      for (final measurement in measurements) {
-        final createdAt = DateTime.tryParse(
-          measurement['createdAt']?.toString() ?? '',
-        );
-        if (createdAt != null &&
-            (firstAddedAt == null || createdAt.isBefore(firstAddedAt))) {
-          firstAddedAt = createdAt;
-        }
-      }
+      final anchor = measurementAnchor(measurements);
 
       items.add(
         ReminderItem(
           childId: childId,
           childName: child['name']?.toString() ?? 'Anak',
-          nextDate: firstAddedAt == null
-              ? null
-              : nextMonthlyReminder(firstAddedAt),
+          nextDate: anchor == null ? null : nextMonthlyReminder(anchor),
         ),
       );
     }
@@ -80,24 +68,48 @@ class ReminderService {
     await preferences.setStringList(_readKey(ownerId), readTokens.toList());
   }
 
-  static DateTime nextMonthlyReminder(DateTime firstAddedAt) {
-    final now = DateTime.now();
-    var monthIndex = now.year * 12 + now.month - 1;
-
-    DateTime dateInMonth(int index) {
-      final year = index ~/ 12;
-      final month = index % 12 + 1;
-      final lastDay = DateTime(year, month + 1, 0).day;
-      final day = firstAddedAt.day < lastDay ? firstAddedAt.day : lastDay;
-      return DateTime(year, month, day, 9);
+  static DateTime? measurementAnchor(
+    Iterable<Map<String, Object?>> measurements,
+  ) {
+    DateTime? anchor;
+    DateTime? lastAddedAt;
+    for (final measurement in measurements) {
+      final date = DateTime.tryParse(measurement['date']?.toString() ?? '');
+      if (date == null) continue;
+      final addedAt = DateTime.tryParse(
+        measurement['createdAt']?.toString() ?? '',
+      );
+      // Use creation time to identify the last addition, even if backdated.
+      if (anchor == null ||
+          (addedAt != null &&
+              (lastAddedAt == null || addedAt.isAfter(lastAddedAt))) ||
+          (addedAt == null && lastAddedAt == null && date.isAfter(anchor))) {
+        anchor = date;
+        lastAddedAt = addedAt;
+      }
     }
+    return anchor;
+  }
 
-    var nextDate = dateInMonth(monthIndex);
-    if (!nextDate.isAfter(now)) {
-      monthIndex++;
-      nextDate = dateInMonth(monthIndex);
-    }
-    return nextDate;
+  static DateTime nextMonthlyReminder(DateTime anchor, {DateTime? now}) {
+    final instant = now ?? DateTime.now();
+    final malaysiaNow = instant.toUtc().add(const Duration(hours: 8));
+    final firstDueMonth = anchor.year * 12 + anchor.month;
+    final currentMonth = malaysiaNow.year * 12 + malaysiaNow.month - 1;
+    final month = firstDueMonth > currentMonth ? firstDueMonth : currentMonth;
+    final candidate = reminderInMonth(anchor, month);
+    return candidate.isAfter(instant)
+        ? candidate
+        : reminderInMonth(anchor, month + 1);
+  }
+
+  static DateTime reminderInMonth(DateTime anchor, int monthIndex) {
+    final year = monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+    final lastDay = DateTime.utc(year, month + 1, 0).day;
+    final day = anchor.day < lastDay ? anchor.day : lastDay;
+    // 09:00 Malaysia is 01:00 UTC.
+    return DateTime.utc(year, month, day, 1);
   }
 }
 
@@ -137,8 +149,6 @@ class _ReminderPageState extends State<ReminderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
       appBar: AppBar(
@@ -170,19 +180,19 @@ class _ReminderPageState extends State<ReminderPage> {
             );
           }
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final reminder in reminders)
-                _ReminderCard(
-                  reminder: reminder,
-                  dateText: reminder.nextDate == null
-                      ? null
-                      : '${localizations.formatMediumDate(reminder.nextDate!)}, '
-                            '${localizations.formatTimeOfDay(const TimeOfDay(hour: 9, minute: 0))}',
-                  onOpenGrowth: () => widget.onOpenGrowth(reminder.childId),
-                ),
-            ],
+          return Localizations.override(
+            context: context,
+            locale: const Locale('ms'),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                for (final reminder in reminders)
+                  _ReminderCard(
+                    reminder: reminder,
+                    onOpenGrowth: () => widget.onOpenGrowth(reminder.childId),
+                  ),
+              ],
+            ),
           );
         },
       ),
@@ -192,18 +202,26 @@ class _ReminderPageState extends State<ReminderPage> {
 
 class _ReminderCard extends StatelessWidget {
   final ReminderItem reminder;
-  final String? dateText;
   final VoidCallback onOpenGrowth;
 
-  const _ReminderCard({
-    required this.reminder,
-    required this.dateText,
-    required this.onOpenGrowth,
-  });
+  const _ReminderCard({required this.reminder, required this.onOpenGrowth});
+
+  String _formatTime(DateTime date) {
+    final hour = date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour < 12 ? 'AM' : 'PM';
+    return '${hour == 0 ? 12 : hour}:$minute $period';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final hasMeasurement = reminder.nextDate != null;
+    final nextDate = reminder.nextDate?.toLocal();
+    final hasMeasurement = nextDate != null;
+    final localizations = MaterialLocalizations.of(context);
+    final reminderText = nextDate == null
+        ? 'Belum ada ukuran pertama. Tambah ukuran untuk mula menerima peringatan bulanan.'
+        : 'Ukuran bulanan seterusnya: ${localizations.formatShortDate(nextDate)}, '
+              '${_formatTime(nextDate)}';
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -237,9 +255,7 @@ class _ReminderCard extends StatelessWidget {
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.only(left: 36),
-              child: Text(
-                hasMeasurement ? 'Ukuran bulanan seterusnya: $dateText' : 'Belum ada ukuran pertama. Tambah ukuran untuk mula menerima peringatan bulanan.',
-              ),
+              child: Text(reminderText),
             ),
             Align(
               alignment: Alignment.centerRight,
